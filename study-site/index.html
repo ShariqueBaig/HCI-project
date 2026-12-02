@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Academic Performance Assessment</title>
+  <meta name="description" content="Academic Performance Assessment - a browser based study task used to investigate how cognitive load affects typing and mouse behaviour.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-phase="consent">
+
+  <!-- ---------------------------------------------------------------
+       Header: phase name, timer, overall progress
+  ---------------------------------------------------------------- -->
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <span class="brand-mark">APA</span>
+        <div class="brand-text">
+          <h1>Academic Performance Assessment</h1>
+          <p>Department of Computer Science &middot; Human&ndash;Computer Interaction Study</p>
+        </div>
+      </div>
+      <div class="participant-chip" id="participant-chip">Participant &mdash;</div>
+    </div>
+
+    <div class="progress-row">
+      <div class="progress-labels">
+        <span id="phase-label">Pre-study consent</span>
+        <span id="phase-count">Phase 0 of 6</span>
+        <span id="time-label" class="time-label">Time remaining &mdash;</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+      <div class="progress-foot">
+        <span id="percent-label">0% complete</span>
+        <div class="progress-foot-right">
+          <span class="progress-note">Approximate study length: 20 minutes</span>
+          <button type="button" class="btn btn-quiet" id="next-section-button" hidden>Next section &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- =============================================================
+         PHASE 0 - CONSENT (user controlled duration)
+    ============================================================== -->
+    <section class="phase" data-phase="consent" id="phase-consent">
+      <div class="card consent-card">
+        <span class="phase-tag">Before you begin</span>
+        <h2>Participant information and consent</h2>
+        <p class="lead">You are invited to take part in a study on how mental workload and stress affect the way people type and use a mouse.</p>
+
+        <div class="info-grid">
+          <div class="info-item">
+            <h3>Purpose of the study</h3>
+            <p>We are comparing typing and mouse behaviour across different levels of cognitive load. To do this, the assessment you are about to complete contains short sections that are designed to be easy, demanding and mildly frustrating.</p>
+          </div>
+          <div class="info-item">
+            <h3>Keyboard data collection</h3>
+            <p>We record the timing of key presses and releases, how often you use the backspace key, your typing speed and the pauses between keystrokes. The words you type are only used inside this page; the recorded file contains timestamps and key names, not the text of your answers.</p>
+          </div>
+          <div class="info-item">
+            <h3>Mouse data collection</h3>
+            <p>We record cursor movement, the timing of mouse clicks and double clicks, and how the cursor moves between elements on the page.</p>
+          </div>
+          <div class="info-item">
+            <h3>Stress induction</h3>
+            <p>Some sections deliberately create time pressure and frustration. A countdown timer, a comparison with an average participant score, short delays after pressing a button, and repeated verification messages are used for this purpose. None of the scores shown are calculated from your answers, and none of your responses are graded.</p>
+          </div>
+          <div class="info-item">
+            <h3>Voluntary participation</h3>
+            <p>Taking part is entirely voluntary. You may stop at any time by closing this page, without giving a reason and without any penalty. If you stop early, no file is created.</p>
+          </div>
+          <div class="info-item">
+            <h3>Your data</h3>
+            <p>No name, email address or student number is collected. The participant code you enter below identifies your file. The data is stored on this computer as a JSON file and is used only for this university project.</p>
+          </div>
+        </div>
+
+        <div class="consent-code">
+          <label class="box-title" for="participant-input">Participant code</label>
+          <input type="text" id="participant-input" class="code-input" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="P-4KX9M2TQ">
+          <p class="hint" id="participant-hint">Enter the participant code given to you by the researcher. If you were not given one, a code has already been filled in &mdash; please note it down, because it identifies your data file.</p>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="consent-checkbox">
+          <span>I have read the information above, I understand what is involved, and I consent to take part in this study.</span>
+        </label>
+
+        <div class="task-actions">
+          <button type="button" class="btn btn-primary" id="start-button" disabled>Begin assessment</button>
+        </div>
+        <p class="status-line" id="consent-status" role="status">Consent is required before the assessment can start.</p>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 1 - BASELINE TYPING (3 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="baseline" id="phase-baseline" hidden>
+      <div class="card">
+        <span class="phase-tag">Section 1 &middot; Transcription</span>
+        <h2>Copy the passage below</h2>
+        <p class="card-sub">Please copy the text below exactly as written.</p>
+
+        <div class="split">
+          <div class="passage-box">
+            <h3 class="box-title">Source passage</h3>
+            <p class="passage">Academic writing is a form of communication that has developed over many centuries, and its conventions are shaped by the communities that use them. A reader who picks up a journal article expects a clear statement of the problem, an account of what has been done before, a description of the method, and an honest discussion of the results. These expectations are rarely written down, yet they guide almost every decision an author makes, from the order of the sections to the length of a sentence.
+
+When a study is designed, the researcher must decide how much of the background to include. Too little context leaves the reader wondering why the question matters, while too much buries the contribution under a pile of citations. Experienced writers often revise this balance several times before submitting their work, and reviewers frequently ask for the argument to be made more direct.
+
+Clarity is not the same as simplicity. A complicated idea may need a long sentence, but it should still have one clear subject and one clear direction. Short sentences help when the reader is tired or when the point is important enough to stand alone. Paragraphs work in the same way: a paragraph should develop a single idea, and its first sentence should tell the reader what that idea is going to be.
+
+Editing is therefore a central part of the process rather than a final polish. Reading a draft aloud, cutting unnecessary words, and checking that every claim is supported will improve a text more than any single rule about grammar. Good academic writing is not writing that sounds impressive; it is writing that lets a careful reader follow an argument without unnecessary effort.</p>
+          </div>
+
+          <div class="typing-box">
+            <label class="box-title" for="copy-input">Your transcription</label>
+            <textarea id="copy-input" class="big-textarea" spellcheck="false" placeholder="Type your copy of the passage here..."></textarea>
+            <p class="hint">Accuracy matters more than speed. There is no word count requirement and you will not be interrupted in this section.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 2 - READING COMPREHENSION (4 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="reading" id="phase-reading" hidden>
+      <div class="card">
+        <span class="phase-tag">Section 2 &middot; Reading comprehension</span>
+        <h2>Tutors that never sleep: artificial intelligence in the university classroom</h2>
+        <p class="card-sub">Read the article carefully. You will answer questions about it at the end of this section.</p>
+
+        <article class="article-body">
+          <p>Over the past decade, artificial intelligence has moved from the research laboratory into the everyday tools that students use to study. Adaptive tutoring systems can now diagnose a misconception in a learner's algebra work, generate a new practice problem, and explain the reasoning behind a solution within seconds. For large introductory courses, where a single lecturer may be responsible for several hundred students, this kind of individual feedback was previously impossible to provide.</p>
+
+          <p>The most frequently cited benefit is personalisation at scale. A student who needs more time with fractions can work through additional examples while a classmate moves ahead to linear equations. Because the system records every attempt, the instructor also gains a picture of which concepts the cohort finds difficult, information that can be used to redesign the next lecture.</p>
+
+          <p>The second benefit is availability. A tutoring system does not become tired at midnight, and students who are anxious about asking questions in front of peers often report that they feel more comfortable making mistakes with software. Several studies of writing support tools have found similar effects, with students revising their work more often when feedback arrives immediately.</p>
+
+          <p>However, the author argues that these gains are conditional. Feedback is only useful if students can interpret it, and a confident but incorrect explanation can be more damaging than no explanation at all. Where systems are introduced without training, students tend either to accept every suggestion without question or to ignore the tool entirely. Equity is a further concern, since access to reliable devices and internet connections is not evenly distributed across a student population.</p>
+
+          <p>The central argument of the article is therefore that artificial intelligence should be treated as an assistant to the teacher rather than a replacement. Universities that have integrated these tools most successfully have kept a human in the loop: the lecturer reviews the automated feedback, discusses it in class, and uses the data to support students who are struggling. Technology of this kind does not remove the need for good teaching; it changes where the teacher's attention is most valuable.</p>
+        </article>
+      </div>
+
+      <div class="card">
+        <h3 class="box-title">Questions</h3>
+        <form id="reading-form">
+
+          <fieldset class="question-block">
+            <legend>1. What was the author's main argument?</legend>
+            <label class="radio-row"><input type="radio" name="q1" value="Artificial intelligence should replace large introductory lectures."> Artificial intelligence should replace large introductory lectures.</label>
+            <label class="radio-row"><input type="radio" name="q1" value="Artificial intelligence should support teachers rather than replace them."> Artificial intelligence should support teachers rather than replace them.</label>
+            <label class="radio-row"><input type="radio" name="q1" value="Artificial intelligence tutoring systems are too expensive for universities."> Artificial intelligence tutoring systems are too expensive for universities.</label>
+            <label class="radio-row"><input type="radio" name="q1" value="Students should not be allowed to use artificial intelligence tools."> Students should not be allowed to use artificial intelligence tools.</label>
+          </fieldset>
+
+          <fieldset class="question-block">
+            <legend>2. Which benefit is mentioned in the passage?</legend>
+            <label class="radio-row"><input type="radio" name="q2" value="Lower tuition fees for students."> Lower tuition fees for students.</label>
+            <label class="radio-row"><input type="radio" name="q2" value="Feedback that is available immediately, at any hour."> Feedback that is available immediately, at any hour.</label>
+            <label class="radio-row"><input type="radio" name="q2" value="Guaranteed improvement in examination grades."> Guaranteed improvement in examination grades.</label>
+            <label class="radio-row"><input type="radio" name="q2" value="Smaller class sizes in introductory courses."> Smaller class sizes in introductory courses.</label>
+          </fieldset>
+
+          <fieldset class="question-block">
+            <legend>3. According to the article, what is a risk of automated feedback?</legend>
+            <label class="radio-row"><input type="radio" name="q3" value="It is always based on the wrong answer."> It is always based on the wrong answer.</label>
+            <label class="radio-row"><input type="radio" name="q3" value="It discourages students from reading the course material."> It discourages students from reading the course material.</label>
+            <label class="radio-row"><input type="radio" name="q3" value="A confident but incorrect explanation can mislead students."> A confident but incorrect explanation can mislead students.</label>
+            <label class="radio-row"><input type="radio" name="q3" value="It increases the amount of printing required."> It increases the amount of printing required.</label>
+          </fieldset>
+
+          <fieldset class="question-block">
+            <legend>4. Short answer: name one benefit of AI tutoring mentioned in the passage.</legend>
+            <textarea id="reading-short-1" class="short-textarea" spellcheck="false" placeholder="One or two sentences."></textarea>
+          </fieldset>
+
+          <fieldset class="question-block">
+            <legend>5. Short answer: why does the author think a teacher should stay involved?</legend>
+            <textarea id="reading-short-2" class="short-textarea" spellcheck="false" placeholder="One or two sentences."></textarea>
+          </fieldset>
+
+          <div class="task-actions">
+            <button type="button" class="btn btn-primary" id="reading-submit">Submit answers</button>
+          </div>
+          <p class="status-line" id="reading-status" role="status"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 3 - TIMED ASSESSMENT (4 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="timed" id="phase-timed" hidden>
+      <div class="card">
+        <span class="phase-tag">Section 3 &middot; Timed assessment</span>
+        <h2>Timed reasoning tasks</h2>
+        <p class="card-sub">Answer each question in order. The countdown for this section is shown at the top of the page.</p>
+
+        <div class="assessment-meta">
+          <span class="meta-pill" id="timed-answered">0 answered</span>
+          <span class="meta-pill meta-muted">6 questions</span>
+        </div>
+
+        <div class="question-area" id="timed-question"></div>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 4 - PERFORMANCE PRESSURE (3 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="pressure" id="phase-pressure" hidden>
+      <div class="card card-warning">
+        <span class="phase-tag phase-tag-red">Section 4 &middot; Comparative performance</span>
+        <h2>Comparative performance</h2>
+
+        <div class="score-grid">
+          <div class="score-box">
+            <span class="score-label">Average participant score</span>
+            <span class="score-value">84%</span>
+          </div>
+          <div class="score-box score-box-own">
+            <span class="score-label">Your current score</span>
+            <span class="score-value score-value-red">61%</span>
+          </div>
+        </div>
+
+        <p class="score-note">The scores above are part of the assessment display and are not calculated from your answers. The remaining time for this section is shown in the header.</p>
+      </div>
+
+      <div class="card">
+        <div class="assessment-meta">
+          <span class="meta-pill meta-red" id="pressure-counter">Question 14 of 30</span>
+          <span class="meta-pill meta-muted">Do not skip questions</span>
+        </div>
+        <div class="question-area" id="pressure-question"></div>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 5 - SESSION VERIFICATION / FRUSTRATION (4 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="frustration" id="phase-frustration" hidden>
+      <div class="card card-amber">
+        <span class="phase-tag phase-tag-amber">Section 5 &middot; Session verification</span>
+        <h2>Verification required</h2>
+        <p class="card-sub">Before your responses are filed, please confirm the verification codes shown below.</p>
+        <div class="question-area" id="frustration-task"></div>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         PHASE 6 - RECOVERY AND FEEDBACK (2 minutes)
+    ============================================================== -->
+    <section class="phase" data-phase="recovery" id="phase-recovery" hidden>
+      <div class="card">
+        <span class="phase-tag phase-tag-calm">Section 6 &middot; Feedback</span>
+        <h2>How did that feel?</h2>
+        <p class="card-sub">There are no right answers here. Your ratings help us interpret the session data.</p>
+
+        <div class="slider-block">
+          <label for="survey-stress">Stress level <span class="slider-value" id="stress-value">5</span> / 10</label>
+          <input type="range" id="survey-stress" min="1" max="10" step="1" value="5">
+          <div class="slider-scale"><span>1 &middot; Very calm</span><span>10 &middot; Very stressed</span></div>
+        </div>
+
+        <div class="slider-block">
+          <label for="survey-difficulty">Difficulty <span class="slider-value" id="difficulty-value">5</span> / 10</label>
+          <input type="range" id="survey-difficulty" min="1" max="10" step="1" value="5">
+          <div class="slider-scale"><span>1 &middot; Very easy</span><span>10 &middot; Very difficult</span></div>
+        </div>
+
+        <div class="slider-block">
+          <label for="survey-focus">Focus level <span class="slider-value" id="focus-value">5</span> / 10</label>
+          <input type="range" id="survey-focus" min="1" max="10" step="1" value="5">
+          <div class="slider-scale"><span>1 &middot; Distracted</span><span>10 &middot; Fully focused</span></div>
+        </div>
+
+        <label class="box-title" for="survey-feedback">Open feedback (optional)</label>
+        <textarea id="survey-feedback" class="short-textarea" spellcheck="false" placeholder="Anything you noticed about the tasks, the interface, or how you felt?"></textarea>
+
+        <div class="task-actions">
+          <button type="button" class="btn btn-primary" id="survey-submit">Finish study</button>
+        </div>
+        <p class="status-line" id="survey-status" role="status">Your data file is created when the study ends.</p>
+      </div>
+
+      <div class="card card-debrief">
+        <h3 class="box-title">Debrief</h3>
+        <p>This assessment was built for a Human&ndash;Computer Interaction study on how cognitive load and stress affect typing and mouse behaviour. Some sections deliberately introduced time pressure, performance comparisons and verification delays; none of the scores displayed were real, and no answer you gave was graded.</p>
+        <p>The JSON file is created on this computer when the session ends. If you would like your data excluded, tell the researcher your participant code and it will be removed.</p>
+      </div>
+    </section>
+
+    <!-- =============================================================
+         COMPLETION SCREEN
+    ============================================================== -->
+    <section class="phase" data-phase="complete" id="phase-complete" hidden>
+      <div class="card completion-card">
+        <span class="phase-tag phase-tag-calm">Session finished</span>
+        <h2>Thank you for taking part</h2>
+        <p>Your session has ended and the results file has been downloaded automatically. If your browser blocked the download, use the button below.</p>
+
+        <dl class="summary-list">
+          <div><dt>Participant code</dt><dd id="summary-id">&mdash;</dd></div>
+          <div><dt>Recorded</dt><dd id="summary-events">&mdash;</dd></div>
+          <div><dt>Session length</dt><dd id="summary-duration">&mdash;</dd></div>
+        </dl>
+
+        <div class="task-actions">
+          <button type="button" class="btn btn-primary" id="retry-download">Download JSON again</button>
+        </div>
+        <p class="status-line">Please tell the researcher your participant code before closing this tab.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>Academic Performance Assessment &middot; HCI study interface &middot; version 1.0</p>
+    <p>Keyboard timing and mouse telemetry are recorded locally during this session.</p>
+  </footer>
+
+  <!-- Interruption modal used in the verification section -->
+  <div class="modal-overlay" id="modal-overlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <p class="modal-tag">Security check</p>
+      <h2 id="modal-title">System Verification Required</h2>
+      <p>A routine verification is needed before you can continue. Please confirm your session to proceed.</p>
+      <button type="button" class="btn btn-amber" id="modal-button">Verify session</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
