@@ -709,6 +709,8 @@ class AuraController:
         st = research.consent_status() if self._persist else {'granted': False}
         n = len(research.list_sessions()) if self._persist else 0
         cloud_on = bool(self.sync and self.sync.enabled)
+        if cloud_on:
+            self._sync_refresh()
         return {
             'granted': bool(st.get('granted')),
             'version': st.get('version'),
@@ -953,6 +955,7 @@ class AuraController:
             return
         try:
             self._pending_n = len(self.sync.pending())
+            self._sync_status = self.sync.status_line()
         except Exception:
             self._pending_n = 0
 

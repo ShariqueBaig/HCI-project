@@ -68,6 +68,7 @@ export function LabConsoleDrawer({
 
   useEffect(() => {
     if (!open) return;
+    onRefresh();
     apiGet<Record<string, number>>('/api/app/settings').then(setSettings).catch(() => undefined);
     apiGet<StudyAudit>('/api/app/study/audit').then(setAudit).catch(() => undefined);
     const onKey = (e: KeyboardEvent) => {
@@ -75,7 +76,15 @@ export function LabConsoleDrawer({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, onClose, onRefresh]);
+
+  useEffect(() => {
+    if (!open || !app?.consent.pending_uploads) return;
+    const id = window.setInterval(() => {
+      onRefresh();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [open, app?.consent.pending_uploads, onRefresh]);
 
   if (!open) return null;
 
@@ -362,7 +371,9 @@ export function LabConsoleDrawer({
                 <p className="font-semibold">Cloud Sync Status</p>
                 <p className="mt-1" style={{ color: 'var(--aura-muted)' }}>
                   {app?.consent.cloud_sync_enabled
-                    ? `Firebase ready · ${app.consent.pending_uploads} queued · ${app.consent.cloud_status}`
+                    ? (app.consent.pending_uploads > 0
+                        ? `Firebase · ${app.consent.pending_uploads} queued${app.consent.cloud_status.includes('last error:') ? ` · ${app.consent.cloud_status.slice(app.consent.cloud_status.indexOf('last error:'))}` : ' (uploading…)'}`
+                        : 'Firebase ready · all sessions uploaded')
                     : 'Cloud sync disabled (no firebase_config.json / defaults)'}
                 </p>
               </div>
