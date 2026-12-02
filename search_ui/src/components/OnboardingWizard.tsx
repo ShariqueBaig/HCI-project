@@ -46,6 +46,7 @@ export function OnboardingWizard({
   const [step, setStep] = useState<0 | 1 | 2>(initialStep);
   const [code, setCode] = useState(app?.consent.participant_code || '');
   const [storeQueries, setStoreQueries] = useState(app?.consent.store_queries ?? true);
+  const codeDirty = useRef(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -59,6 +60,15 @@ export function OnboardingWizard({
   const downMap = useRef(new Map<string, number>());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!codeDirty.current && app?.consent.participant_code && !code) {
+      setCode(app.consent.participant_code);
+    }
+    if (app?.consent.store_queries !== undefined && !codeDirty.current) {
+      setStoreQueries(app.consent.store_queries);
+    }
+  }, [app?.consent.participant_code, app?.consent.store_queries, code]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -250,11 +260,24 @@ export function OnboardingWizard({
               <input
                 id="onb-code"
                 value={code}
-                onChange={(e) => setCode(e.target.value)}
+                onChange={(e) => {
+                  codeDirty.current = true;
+                  setCode(e.target.value);
+                }}
                 placeholder="e.g. P01"
                 className="w-full rounded-xl border px-3.5 py-2.5 text-sm"
                 style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-bg)' }}
               />
+              {app?.consent.pseudonym && (
+                <p className="mt-1.5 text-xs" style={{ color: 'var(--aura-muted)' }}>
+                  Exported pseudonym: <span className="font-mono font-medium" style={{ color: 'var(--aura-calm)' }}>{app.consent.pseudonym}</span>
+                  {app.consent.pseudonym_mismatch && (
+                    <span className="ml-2" style={{ color: 'var(--aura-elev)' }}>
+                      (differs from saved consent — click Update &amp; Continue)
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
 
             <label className="flex cursor-pointer items-start gap-2.5 text-sm">

@@ -65,7 +65,7 @@ class AuraV2App:
         d.ellipse([23, 23, 41, 41], fill=color)
         return img
 
-    def open_window(self, view=None, lab=False):
+    def open_window(self, view=None, lab=False, force_new=False):
         if not self.server.wait_started(timeout=3.0):
             return
         url = self.server.url
@@ -76,7 +76,8 @@ class AuraV2App:
             params.append('lab=1')
         if params:
             url += '&' + '&'.join(params)
-        open_search_window(url)
+        method = open_search_window(url, force_new=force_new)
+        print('[Aura v2] window opened via:', method)
 
     def _setup_tray(self):
         menu = pystray.Menu(
@@ -136,7 +137,7 @@ class AuraV2App:
             threading.Thread(target=self._tray_updater, name='aura-tray', daemon=True).start()
         self._start_hotkey()
         if self.open_on_start:
-            self.open_window(lab=self.start_lab)
+            self.open_window(lab=self.start_lab, force_new=True)
         try:
             while not self._stop_event.is_set():
                 time.sleep(0.5)

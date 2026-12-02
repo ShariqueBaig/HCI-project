@@ -1,7 +1,7 @@
 import {
-  Activity, Bell, Brain, Download, FlaskConical, FolderOutput, Lock, Play, ShieldCheck, Sliders, Square, Unlock, Video, X,
+  Activity, AlertTriangle, Bell, Brain, Check, Copy, Download, FlaskConical, FolderOutput, Lock, Play, Search, ShieldCheck, Sliders, Square, Unlock, UserCheck, Video, X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost, TOKEN } from '../api';
 import { LAB_STATE_LABEL } from '../modes';
 import type { AppStatus, HciState, LiveState, StateSnapshot } from '../types';
@@ -9,6 +9,10 @@ import { XaiPanel } from './XaiPanel';
 
 interface StudyAudit {
   sessions: number;
+  finalized: number;
+  incomplete: number;
+  incomplete_sessions: string[];
+  participants: number;
   chain_ok: boolean;
   bad_count: number;
   consent: boolean;
@@ -17,13 +21,24 @@ interface StudyAudit {
 }
 
 interface ExportResult {
-  export_dir: string;
+  export_dir?: string;
   sessions: number;
+  skipped: number;
+  participants?: number;
+  all_chains_ok?: boolean;
   ticks: number;
   searches_rows: number;
-  search_events_rows: number;
+  search_events_rows?: number;
   tasks_rows: number;
   surveys_rows: number;
+  kind?: 'folder' | 'zip';
+  filename?: string;
+}
+
+interface PseudonymLookup {
+  code: string;
+  pseudonym: string;
+  sessions: { total: number; finalized: number; incomplete: number };
 }
 
 const SIM_MOODS: HciState[] = ['focused', 'overwhelmed', 'fatigued', 'energized', 'disoriented'];
@@ -64,19 +79,38 @@ export function LabConsoleDrawer({
   const [audit, setAudit] = useState<StudyAudit | null>(null);
   const [exportRes, setExportRes] = useState<ExportResult | null>(null);
   const [exportBusy, setExportBusy] = useState(false);
+  const [includeIncomplete, setIncludeIncomplete] = useState(false);
+  const [lookupCode, setLookupCode] = useState('');
+  const [lookupRes, setLookupRes] = useState<PseudonymLookup | null>(null);
+  const [copiedPseudo, setCopiedPseudo] = useState(false);
+  const [taskSet, setTaskSet] = useState('');
+  const [blockId, setBlockId] = useState('');
+  const [orderRow, setOrderRow] = useState('');
+  const [pinnedModel, setPinnedModel] = useState('openai/gpt-4.1-nano');
   const [err, setErr] = useState<string | null>(null);
+
+  const refreshAudit = useCallback(() => {
+    apiGet<StudyAudit>('/api/app/study/audit').then(setAudit).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    setTaskSet(app?.study.task_set ?? '');
+    setBlockId(app?.study.block_id ?? '');
+    setOrderRow(app?.study.order_row ?? '');
+    setPinnedModel(app?.study.pinned_model ?? 'openai/gpt-4.1-nano');
+  }, [app?.study.task_set, app?.study.block_id, app?.study.order_row, app?.study.pinned_model]);
 
   useEffect(() => {
     if (!open) return;
     onRefresh();
     apiGet<Record<string, number>>('/api/app/settings').then(setSettings).catch(() => undefined);
-    apiGet<StudyAudit>('/api/app/study/audit').then(setAudit).catch(() => undefined);
+    refreshAudit();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose, onRefresh]);
+  }, [open, onClose, onRefresh, refreshAudit, app?.recording.recording, app?.recording.pending_finalize, app?.consent.local_sessions]);
 
   useEffect(() => {
     if (!open || !app?.consent.pending_uploads) return;
@@ -302,7 +336,8 @@ export function LabConsoleDrawer({
                       <input
                         type="text"
                         disabled={blinded}
-                        defaultValue={app?.study.task_set ?? ''}
+                        value={taskSet}
+                        onChange={(e) => setTaskSet(e.target.value)}
                         onBlur={(e) => void updateStudyMeta({ study_task_set: e.target.value })}
                         placeholder="All or S1..S4"
                         className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
@@ -314,9 +349,23 @@ export function LabConsoleDrawer({
                       <input
                         type="text"
                         disabled={blinded}
-                        defaultValue={app?.study.block_id ?? ''}
+                        value={blockId}
+                        onChange={(e) => setBlockId(e.target.value)}
                         onBlur={(e) => void updateStudyMeta({ study_block_id: e.target.value })}
                         placeholder="e.g. B1"
+                        className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
+                        style={{ borderColor: 'var(--aura-border-interactive)' }}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Order Row (R1–R6)</span>
+                      <input
+                        type="text"
+                        disabled={blinded}
+                        value={orderRow}
+                        onChange={(e) => setOrderRow(e.target.value)}
+                        onBlur={(e) => void updateStudyMeta({ study_order_row: e.target.value })}
+                        placeholder="e.g. R1"
                         className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
                         style={{ borderColor: 'var(--aura-border-interactive)' }}
                       />
@@ -326,7 +375,8 @@ export function LabConsoleDrawer({
                       <input
                         type="text"
                         disabled={blinded}
-                        defaultValue={app?.study.pinned_model ?? 'openai/gpt-4.1-nano'}
+                        value={pinnedModel}
+                        onChange={(e) => setPinnedModel(e.target.value)}
                         onBlur={(e) => void updateStudyMeta({ study_pin_model: e.target.value })}
                         placeholder="openai/gpt-4.1-nano"
                         className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
@@ -338,16 +388,70 @@ export function LabConsoleDrawer({
               </div>
 
               <div className="rounded-xl border p-4" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)' }}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3 text-xs" style={{ borderColor: 'var(--aura-border)' }}>
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 font-medium">
+                      <UserCheck size={13} style={{ color: 'var(--aura-calm)' }} aria-hidden />
+                      Active Participant:{' '}
+                      <span className="font-semibold">
+                        {app?.consent.participant_code || 'Not set'}
+                      </span>
+                    </p>
+                    {app?.consent.pseudonym && (
+                      <div className="mt-1 flex items-center gap-1.5" style={{ color: 'var(--aura-muted)' }}>
+                        <span>Export pseudonym:</span>
+                        <code className="rounded px-1.5 py-0.5 font-mono text-[11px]" style={{ background: 'var(--aura-surface)', color: 'var(--aura-calm)' }}>
+                          {app.consent.pseudonym}
+                        </code>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (app.consent.pseudonym && navigator.clipboard) {
+                              void navigator.clipboard.writeText(app.consent.pseudonym);
+                              setCopiedPseudo(true);
+                              window.setTimeout(() => setCopiedPseudo(false), 1500);
+                            }
+                          }}
+                          aria-label="Copy pseudonym"
+                          className="rounded p-0.5 hover:bg-[var(--aura-surface)]"
+                          title="Copy pseudonym"
+                        >
+                          {copiedPseudo ? <Check size={12} style={{ color: 'var(--aura-calm)' }} /> : <Copy size={12} />}
+                        </button>
+                      </div>
+                    )}
+                    {app?.consent.pseudonym_mismatch && (
+                      <p className="mt-1 flex items-center gap-1 text-[11px]" style={{ color: 'var(--aura-elev)' }}>
+                        <AlertTriangle size={12} aria-hidden /> Consent pseudonym mismatch — re-save consent before recording.
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={Boolean(app?.recording.recording)}
+                    onClick={onOpenConsent}
+                    className="rounded-lg border px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                    style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+                  >
+                    Switch / Consent
+                  </button>
+                </div>
+
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="font-medium">Session Recording</p>
                     <p className="text-xs" style={{ color: 'var(--aura-muted)' }}>
                       {app?.recording.recording
-                        ? `Recording (${Math.floor(app.recording.elapsed_s / 60)}m ${app.recording.elapsed_s % 60}s)`
+                        ? `Recording (${Math.floor(app.recording.elapsed_s / 60)}m ${app.recording.elapsed_s % 60}s · ${app.recording.ticks_logged ?? 0} ticks)`
                         : app?.consent.granted
                         ? `Ready (${app.consent.participant_code})`
                         : 'Requires Privacy Consent v4'}
                     </p>
+                    {(app?.recording.tick_errors ?? 0) > 0 && (
+                      <p className="mt-0.5 text-[11px]" style={{ color: 'var(--aura-elev)' }}>
+                        Warning: {app?.recording.tick_errors} tick logging error(s) detected.
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -393,9 +497,62 @@ export function LabConsoleDrawer({
                 </div>
                 <p className="mt-1" style={{ color: 'var(--aura-muted)' }}>
                   {audit
-                    ? `${audit.sessions} local session(s) · ${audit.retention_days}-day retention window`
+                    ? `${audit.finalized} finalized · ${audit.incomplete} incomplete · ${audit.participants} participant(s) · ${audit.retention_days}d retention`
                     : 'Checking session integrity…'}
                 </p>
+
+                {(app?.recording.recording || app?.recording.pending_finalize) && (
+                  <p className="mt-2 flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px]" style={{ borderColor: 'var(--aura-mild)', color: 'var(--aura-mild)', background: 'var(--aura-surface)' }}>
+                    <AlertTriangle size={12} className="shrink-0" aria-hidden />
+                    Active recording is not exported until you Stop Recording and click Save &amp; Finalize.
+                  </p>
+                )}
+
+                {/* Participant Code -> Pseudonym Lookup */}
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={lookupCode}
+                    onChange={(e) => setLookupCode(e.target.value)}
+                    placeholder="Lookup code (e.g. P01)"
+                    className="min-w-0 flex-1 rounded-lg border bg-transparent px-2.5 py-1 text-xs"
+                    style={{ borderColor: 'var(--aura-border-interactive)' }}
+                  />
+                  <button
+                    type="button"
+                    disabled={!lookupCode.trim()}
+                    onClick={async () => {
+                      setErr(null);
+                      try {
+                        const r = await apiGet<PseudonymLookup>(`/api/app/study/pseudonym?code=${encodeURIComponent(lookupCode.trim())}`);
+                        setLookupRes(r);
+                      } catch (e) {
+                        setErr((e as Error).message);
+                      }
+                    }}
+                    className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                    style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+                  >
+                    <Search size={11} aria-hidden /> Lookup ID
+                  </button>
+                </div>
+                {lookupRes && (
+                  <p className="mt-1.5 text-[11px]" style={{ color: 'var(--aura-muted)' }}>
+                    <span className="font-semibold">{lookupRes.code}</span> →{' '}
+                    <code className="font-mono" style={{ color: 'var(--aura-calm)' }}>{lookupRes.pseudonym}</code>{' '}
+                    ({lookupRes.sessions.finalized} finalized, {lookupRes.sessions.incomplete} incomplete)
+                  </p>
+                )}
+
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-[11px]" style={{ color: 'var(--aura-muted)' }}>
+                  <input
+                    type="checkbox"
+                    checked={includeIncomplete}
+                    onChange={(e) => setIncludeIncomplete(e.target.checked)}
+                    className="h-3.5 w-3.5 accent-[var(--aura-calm)]"
+                  />
+                  Include incomplete / unfinalized sessions
+                </label>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -405,8 +562,9 @@ export function LabConsoleDrawer({
                       setExportBusy(true);
                       setErr(null);
                       try {
-                        const r = await apiPost<ExportResult>('/api/app/study/export', {});
-                        setExportRes(r);
+                        const r = await apiPost<ExportResult>('/api/app/study/export', { include_incomplete: includeIncomplete });
+                        setExportRes({ ...r, kind: 'folder' });
+                        refreshAudit();
                       } catch (e) {
                         setErr((e as Error).message);
                       } finally {
@@ -425,15 +583,31 @@ export function LabConsoleDrawer({
                       setExportBusy(true);
                       setErr(null);
                       try {
-                        const resp = await fetch('/api/app/study/export.zip', { headers: { 'X-Aura-Token': TOKEN } });
+                        const resp = await fetch(`/api/app/study/export.zip?include_incomplete=${includeIncomplete}`, {
+                          headers: { 'X-Aura-Token': TOKEN },
+                        });
                         if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+                        const disp = resp.headers.get('content-disposition') || '';
+                        const match = disp.match(/filename="([^"]+)"/);
+                        const filename = match?.[1] || 'aura_study_export.zip';
                         const blob = await resp.blob();
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url;
-                        a.download = 'aura_study_export.zip';
+                        a.download = filename;
                         a.click();
                         URL.revokeObjectURL(url);
+                        setExportRes({
+                          kind: 'zip',
+                          filename,
+                          sessions: Number(resp.headers.get('X-Aura-Export-Sessions') || 0),
+                          skipped: Number(resp.headers.get('X-Aura-Export-Skipped') || 0),
+                          ticks: Number(resp.headers.get('X-Aura-Export-Ticks') || 0),
+                          searches_rows: Number(resp.headers.get('X-Aura-Export-Searches') || 0),
+                          tasks_rows: Number(resp.headers.get('X-Aura-Export-Tasks') || 0),
+                          surveys_rows: Number(resp.headers.get('X-Aura-Export-Surveys') || 0),
+                        });
+                        refreshAudit();
                       } catch (e) {
                         setErr((e as Error).message);
                       } finally {
@@ -448,10 +622,15 @@ export function LabConsoleDrawer({
                 </div>
 
                 {exportRes && (
-                  <p className="mt-2.5 leading-relaxed" style={{ color: 'var(--aura-calm)' }}>
-                    Exported {exportRes.sessions} session(s), {exportRes.ticks} tick(s), {exportRes.searches_rows} search(es),{' '}
-                    {exportRes.tasks_rows} task event(s), {exportRes.surveys_rows} survey(s) to{' '}
-                    <span className="font-mono break-all">{exportRes.export_dir}</span>
+                  <p className="mt-2.5 leading-relaxed" style={{ color: exportRes.sessions > 0 ? 'var(--aura-calm)' : 'var(--aura-mild)' }}>
+                    {exportRes.sessions === 0
+                      ? `0 finalized sessions exported${exportRes.skipped ? ` (${exportRes.skipped} incomplete skipped)` : ''}.`
+                      : `Exported ${exportRes.sessions} session(s)${exportRes.skipped ? ` (${exportRes.skipped} incomplete skipped)` : ''}, ${exportRes.ticks} tick(s), ${exportRes.searches_rows} search(es), ${exportRes.tasks_rows} task event(s), ${exportRes.surveys_rows} survey(s)`}{' '}
+                    {exportRes.kind === 'zip'
+                      ? <>as <span className="font-mono">{exportRes.filename}</span></>
+                      : exportRes.export_dir
+                      ? <>to <span className="font-mono break-all">{exportRes.export_dir}</span></>
+                      : null}
                   </p>
                 )}
               </div>

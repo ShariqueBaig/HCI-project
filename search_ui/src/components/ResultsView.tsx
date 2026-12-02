@@ -143,7 +143,10 @@ export function ResultsView({
       return;
     }
     setStandard(true);
-    if (standardSpec) return;
+    if (standardSpec) {
+      void apiPost(`/api/search/${data.search_id}/view`, { policy: 'neutral' }).catch(() => undefined);
+      return;
+    }
     setLoadingStd(true);
     try {
       const r = await apiPost<RerenderResponse>(`/api/search/${data.search_id}/rerender`, { policy: 'neutral' });

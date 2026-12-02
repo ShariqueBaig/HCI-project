@@ -154,7 +154,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [tab]);
 
-  useTypingDynamics(inputRef, status !== 'unauthorized');
+  const flushTyping = useTypingDynamics(inputRef, status !== 'unauthorized' && tab === 'search');
   useBehaviourSignals(status !== 'unauthorized');
 
   useEffect(() => {
@@ -194,6 +194,7 @@ export default function App() {
     setRecentQueries((prev) => [text, ...prev.filter((x) => x !== text)].slice(0, 10));
 
     try {
+      await flushTyping().catch(() => undefined);
       await apiStreamSearch(
         text,
         {

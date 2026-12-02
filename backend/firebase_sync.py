@@ -208,6 +208,12 @@ class FirebaseSync:
             'session_id':     h.get('session_id'),
             'pseudonym':      h.get('pseudonym'),
             'condition':      h.get('condition'),
+            'ambient_enabled': h.get('ambient_enabled'),
+            'pressure':       h.get('pressure'),
+            'block_id':       h.get('block_id'),
+            'task_set':       h.get('task_set'),
+            'order_row':      h.get('order_row'),
+            'pinned_model':   h.get('pinned_model'),
             'tick_hz':        h.get('tick_hz'),
             'started':        h.get('started'),
             'ended':          s.get('ended'),
@@ -392,13 +398,25 @@ class FirebaseSync:
 
         A session left behind by a force-quit or crash has no summary and can
         never be uploaded, so leaving it in the queue would show a permanent
-        upload error. Cheap tail check - the summary is always the last line.
+        upload error. Cheap tail check - the summary is always near the end.
         """
         try:
             with open(path, 'rb') as f:
                 f.seek(0, os.SEEK_END)
-                f.seek(max(0, f.tell() - 4096))
-                return b'"summary"' in f.read()
+                size = f.tell()
+                f.seek(max(0, size - 32768))
+                tail = f.read().decode('utf-8', errors='ignore')
+            for line in reversed(tail.splitlines()):
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(rec, dict) and rec.get('type') == 'summary':
+                    return True
+            return False
         except OSError:
             return False
 

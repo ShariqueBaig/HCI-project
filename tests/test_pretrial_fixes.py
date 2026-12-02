@@ -56,6 +56,21 @@ class ConditionDecouplingAndYokedTests(unittest.TestCase):
         self.assertIsNone(ctrl._active_nudge)
         self.assertEqual(ctrl.live_state.get()['condition'], 'intervention')
 
+    def test_auto_music_volume_defaults_across_all_tiers(self):
+        for k in ('vol_calm', 'vol_mild', 'vol_elev'):
+            self.assertIn(k, V2_DEFAULTS)
+        ctrl = AuraController(standalone=True, persist=False)
+        ctrl._audio_available = lambda: True
+        ctrl.update_engine_settings({'study_condition': 'intervention', 'ambient_enabled': True})
+        ctrl.set_comfort(auto_music=True)
+        feats = {'keys_per_second': 2.5, 'error_rate': 0.02, 'mean_dwell': 0.10,
+                 'mean_flight': 0.16, 'std_flight': 0.03, 'flight_count': 8,
+                 'mouse_distance': 400.0, 'mouse_clicks': 1}
+        for score, expected_vol in ((10.0, 70), (45.0, 55), (75.0, 35)):
+            ctrl.engine.smoothed = score
+            ctrl.poll_once(features=feats, now=1000.0)
+            self.assertEqual(ctrl._vol_target, expected_vol)
+
     def test_yoked_condition_uses_schedule_and_ignores_user_state(self):
         store = LiveStateStore()
         store.set(build_snapshot(score=12.0, tier=0, features={}, condition='yoked', calibrated=True))
@@ -181,6 +196,25 @@ class StudyFixtureCompletenessTests(unittest.TestCase):
             sets.setdefault(d['task_set'], set()).add(d['type'])
         for s in ('S1', 'S2', 'S3', 'S4'):
             self.assertEqual(sets.get(s), {'explain', 'compare', 'how-to'}, s)
+
+
+class WindowLaunchTests(unittest.TestCase):
+    def test_edge_app_launch_omits_create_no_window_and_uses_new_window(self):
+        from unittest.mock import MagicMock, patch
+        import subprocess
+        from backend.search import window as win_mod
+
+        fake_proc = MagicMock()
+        fake_proc.poll.return_value = None
+        with patch.object(win_mod, '_has_pywebview', return_value=False), \
+             patch.object(win_mod, '_edge_path', return_value=r'C:\Edge\msedge.exe'), \
+             patch.object(win_mod.subprocess, 'Popen', return_value=fake_proc) as popen_mock:
+            method = win_mod.open_search_window('http://127.0.0.1:8765/?t=abc', force_new=True)
+        self.assertEqual(method, 'edge-app')
+        args, kwargs = popen_mock.call_args
+        self.assertIn('--new-window', args[0])
+        self.assertIn('--app=http://127.0.0.1:8765/?t=abc', args[0])
+        self.assertNotEqual(kwargs.get('creationflags', 0), getattr(subprocess, 'CREATE_NO_WINDOW', 0x08000000))
 
 
 if __name__ == '__main__':

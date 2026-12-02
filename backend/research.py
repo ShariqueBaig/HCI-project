@@ -155,9 +155,14 @@ def purge_all():
     for root, _dirs, files in os.walk(SESSIONS_DIR):
         for name in files:
             if name.endswith('.jsonl'):
+                p = os.path.join(root, name)
                 try:
-                    os.remove(os.path.join(root, name))
+                    os.remove(p)
                     n += 1
+                except OSError:
+                    pass
+                try:
+                    os.remove(p + '.synced')
                 except OSError:
                     pass
     return n
@@ -176,6 +181,10 @@ def purge_expired(days=180):
                 try:
                     os.remove(p)
                     n += 1
+                except OSError:
+                    pass
+                try:
+                    os.remove(p + '.synced')
                 except OSError:
                     pass
     return n
@@ -382,6 +391,7 @@ class ResearchCollector:
     SEARCH_EVENTS = ('proposal', 'accept', 'dismiss', 'undo', 'expired', 'counterfactual',
                      'superseded', 'standard_view', 'adapted_view', 'source_open', 'backtrack',
                      'followup', 'clarifier', 'facet', 'rage_click', 'hesitation',
+                     'scroll_thrash', 'hover_abandon',
                      'camera_on', 'camera_off', 'task_timeout',
                      'mood_sim_start', 'mood_sim_stop')     # so analysis can drop simulated spans
 
@@ -421,7 +431,7 @@ class ResearchCollector:
                 clean[str(k)[:40]] = v
             elif isinstance(v, (int, float)):
                 clean[str(k)[:40]] = round(float(v), 2)
-            elif isinstance(v, list) and all(isinstance(x, (int, float)) for x in v):
+            elif isinstance(v, list) and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v):
                 clean[str(k)[:40]] = [round(float(x), 2) for x in v[:20]]
         rec = {'type': 'survey', 't': self._t(), 'kind': kind,
                'task_id': (str(task_id)[:60] if task_id else None), 'answers': clean,
@@ -443,7 +453,7 @@ class ResearchCollector:
                     clean[k] = round(float(v), 4)
                 except (TypeError, ValueError):
                     continue
-        self._append({
+        if self._append({
             'type':  'tick',
             't':     round(float(t_s), 3),
             'score': round(float(score), 3),
@@ -453,8 +463,8 @@ class ResearchCollector:
             'int':   {'brightness': brightness,
                       'breathing': int(breathing),
                       'simulated': int(simulated)},
-        })
-        self._n_ticks += 1
+        }):
+            self._n_ticks += 1
 
     def set_journal(self, note='', reflection=''):
         """Attach the participant's written note and Aura's reflection to the
@@ -499,7 +509,7 @@ class ResearchCollector:
             'journal':     self._journal,
             'demo':        bool(s.get('demo', False)),
         }
-        if self._search['searches'] or self._search['surveys'] or self._search['tasks']:
+        if any(v for k, v in self._search.items() if k != 'sus') or self._search['sus']:
             agg = {k: v for k, v in self._search.items() if k != 'sus'}
             sus = self._search['sus']
             agg['sus_mean'] = round(sum(sus) / len(sus), 1) if sus else None
@@ -562,6 +572,7 @@ def _read_session_full(path):
     """All records of a session grouped by type (search-era records included)."""
     out = {'header': {}, 'summary': {}, 'tick': [], 'search': [], 'search_event': [],
            'task': [], 'survey': []}
+    bad = 0
     with open(path, encoding='utf-8') as f:
         for line in f:
             line = line.strip()
@@ -570,14 +581,19 @@ def _read_session_full(path):
             try:                         # half-written line after a force-quit: skip it
                 rec = json.loads(line)
             except ValueError:
+                bad += 1
                 continue
             if not isinstance(rec, dict):
+                bad += 1
                 continue
             t = rec.get('type')
             if t in ('header', 'summary'):
                 out[t] = rec
             elif t in out:
                 out[t].append(rec)
+    if bad:
+        print('[research] {} unreadable line(s) skipped in {}'.format(
+            bad, os.path.basename(path)), file=sys.stderr)
     return out
 
 
@@ -601,62 +617,196 @@ def list_sessions():
     return sorted(out)
 
 
-def export_dataset(dest_dir, dedupe=True):
-    """Write de-identified CSVs: one row per tick and one row per session.
+_META_KEYS = ('condition', 'pressure', 'block_id', 'task_set', 'order_row')
+
+
+def _merge_meta(base, rec):
+    """Merge record fields into base without clobbering non-empty metadata with None/empty."""
+    merged = dict(base)
+    for k, v in (rec or {}).items():
+        if v is None:
+            continue
+        if k in _META_KEYS and v == '':
+            continue
+        merged[k] = v
+    return merged
+
+
+def _synthesize_summary(header, ticks):
+    """Fallback summary for incomplete/crashed sessions when include_incomplete=True."""
+    scores = [float(t.get('score') or 0.0) for t in ticks]
+    dur = round(float(ticks[-1].get('t') or 0.0), 2) if ticks else 0.0
+    if scores:
+        mean_s = round(sum(scores) / len(scores), 3)
+        peak_i = max(range(len(scores)), key=scores.__getitem__)
+        peak_s = round(scores[peak_i], 3)
+        peak_at = round(float(ticks[peak_i].get('t') or 0.0), 2)
+    else:
+        mean_s = peak_s = peak_at = 0.0
+    return {
+        'type': 'summary',
+        'session_id': header.get('session_id'),
+        'pseudonym': header.get('pseudonym'),
+        'ended': None,
+        'duration_s': dur,
+        'ticks': len(ticks),
+        'score_mean': mean_s,
+        'score_peak': peak_s,
+        'peak_at_s': peak_at,
+        'tier_s': [None, None, None],
+        'episodes': 0,
+        'breathing': 0,
+        'notif_held': 0,
+        'self_report': {},
+        'journal': {},
+        'demo': False,
+    }
+
+
+def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
+    """Write de-identified CSVs in a single pass across all 6 tables + export_manifest.json.
 
     No pseudonym-to-person mapping is included; the salt is never exported.
     """
     _ensure_dir(dest_dir)
     ticks_path = os.path.join(dest_dir, 'ticks.csv')
-    sess_path  = os.path.join(dest_dir, 'sessions.csv')
-    feat_cols  = sorted(ALLOWED_FEATURES)
+    sess_path = os.path.join(dest_dir, 'sessions.csv')
+    feat_cols = sorted(ALLOWED_FEATURES)
 
-    tick_cols = (['session_id', 't', 'score', 'tier', 'label', 'brightness',
+    tick_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id',
+                  't', 'score', 'tier', 'label', 'brightness',
                   'breathing', 'simulated'] + feat_cols)
     sess_cols = (['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure',
                   'block_id', 'task_set', 'order_row', 'pinned_model',
-                  'protocol', 'tick_hz', 'started', 'duration_s', 'ticks', 'score_mean', 'score_peak',
+                  'protocol', 'tick_hz', 'started', 'ended', 'complete', 'chain_ok', 'demo',
+                  'duration_s', 'ticks', 'score_mean', 'score_peak',
                   'peak_at_s', 'calm_s', 'mild_s', 'elevated_s', 'episodes',
                   'breathing', 'notif_held', 'sr_stress', 'sr_valence', 'device',
-                  'journal_note', 'journal_reflection'])
+                  'journal_note', 'journal_reflection',
+                  'search_searches', 'search_tasks', 'search_surveys', 'search_sus_mean'])
+    search_cols = ['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure', 'block_id',
+                   'order_row', 't', 'search_id', 'task_id', 'query',
+                   'query_hash', 'query_words', 'adaptive', 'policy', 'state', 'confidence', 'stress',
+                   'camera', 'camera_valence', 'camera_arousal',
+                   'reformulation', 'query_uncertain', 'provider', 'source_domains', 'n_sources',
+                   'n_claims', 'claims_shown', 'n_claims_shown', 'widgets', 'topology', 'layout_source',
+                   'model_facts', 'model_layout', 'ungrounded_removed', 'evaluative_cells',
+                   'ms_retrieval', 'ms_stageA', 'ms_stageB', 'ms_total',
+                   'typing_kps', 'typing_error_rate',
+                   'typing_mean_dwell', 'typing_mean_flight', 'typing_std_flight']
+    event_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'order_row',
+                  't', 'kind', 'search_id', 'target', 'from', 'latency_s', 'reason']
+    task_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set', 'order_row',
+                 't', 'event', 'task_id', 'task', 'duration_s', 'searches', 'timed_out']
+    sam_tlx = ['sam_valence', 'sam_arousal', 'sam_dominance',
+               'tlx_mental', 'tlx_physical', 'tlx_temporal', 'tlx_performance',
+               'tlx_effort', 'tlx_frustration',
+               'personalization', 'control', 'trust', 'success']
+    survey_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set', 'order_row',
+                    't', 'kind', 'task_id', 'completed']
+                   + sam_tlx + ['raw_tlx', 'sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text'])
 
-    seen = set()
-    n_s, n_t, n_skip = 0, 0, 0
+    search_paths = {k: os.path.join(dest_dir, k + '.csv')
+                    for k in ('searches', 'search_events', 'tasks', 'surveys')}
+    counts = dict.fromkeys(search_paths, 0)
+
+    seen_keys = set()
+    n_s, n_t, n_skip, n_complete, n_incomplete = 0, 0, 0, 0, 0
+    pseudonyms_seen = set()
+    bad_chains = []
+
     with open(ticks_path, 'w', encoding='utf-8', newline='') as tf, \
-         open(sess_path, 'w', encoding='utf-8', newline='') as sf:
-        tw, sw = csv.DictWriter(tf, fieldnames=tick_cols), csv.DictWriter(sf, fieldnames=sess_cols)
+         open(sess_path, 'w', encoding='utf-8', newline='') as sf, \
+         open(search_paths['searches'], 'w', encoding='utf-8', newline='') as f1, \
+         open(search_paths['search_events'], 'w', encoding='utf-8', newline='') as f2, \
+         open(search_paths['tasks'], 'w', encoding='utf-8', newline='') as f3, \
+         open(search_paths['surveys'], 'w', encoding='utf-8', newline='') as f4:
+        tw = csv.DictWriter(tf, fieldnames=tick_cols, extrasaction='ignore')
+        sw = csv.DictWriter(sf, fieldnames=sess_cols, extrasaction='ignore')
+        w = {
+            'searches': csv.DictWriter(f1, fieldnames=search_cols, extrasaction='ignore'),
+            'search_events': csv.DictWriter(f2, fieldnames=event_cols, extrasaction='ignore'),
+            'tasks': csv.DictWriter(f3, fieldnames=task_cols, extrasaction='ignore'),
+            'surveys': csv.DictWriter(f4, fieldnames=survey_cols, extrasaction='ignore'),
+        }
         tw.writeheader()
         sw.writeheader()
+        for x in w.values():
+            x.writeheader()
+
         for path in list_sessions():
-            if dedupe:
-                if path in seen:
-                    continue
-                seen.add(path)
             try:
-                header, ticks, summary = _read_session(path)
-            except Exception as e:      # unreadable file: skip it, keep exporting
-                print('[research] skipped {}: {}'.format(
-                    os.path.basename(path), e), file=sys.stderr)
+                d = _read_session_full(path)
+            except Exception as e:
+                print('[research] skipped {}: {}'.format(os.path.basename(path), e), file=sys.stderr)
                 continue
-            if not header or not summary:
-                n_skip += 1             # aborted/crashed session: no end state to export
+            header = d['header']
+            summary = d['summary']
+            ticks = d['tick']
+            if not header:
+                n_skip += 1
                 continue
+            is_complete = bool(summary)
+            if not is_complete:
+                if not include_incomplete:
+                    n_skip += 1
+                    continue
+                summary = _synthesize_summary(header, ticks)
+
             sid = header.get('session_id') or os.path.basename(path)[:-6]
+            pseudo = summary.get('pseudonym') or header.get('pseudonym') or os.path.basename(os.path.dirname(path))
+            dedupe_key = (pseudo, sid)
+            if dedupe:
+                if dedupe_key in seen_keys:
+                    continue
+                seen_keys.add(dedupe_key)
+
+            chain_ok, _ = verify_session(path)
+            if not chain_ok:
+                bad_chains.append(os.path.basename(path))
+            if pseudo:
+                pseudonyms_seen.add(pseudo)
+
+            base = {
+                'session_id': sid,
+                'pseudonym': pseudo,
+                'condition': header.get('condition'),
+                'ambient_enabled': header.get('ambient_enabled'),
+                'pressure': header.get('pressure'),
+                'block_id': header.get('block_id'),
+                'task_set': header.get('task_set'),
+                'order_row': header.get('order_row'),
+            }
+
             for rec in ticks:
-                row = {'session_id': sid, 't': rec.get('t'), 'score': rec.get('score'),
-                       'tier': rec.get('tier'), 'label': rec.get('label')}
+                row = {
+                    'session_id': sid,
+                    'pseudonym': pseudo,
+                    'condition': header.get('condition'),
+                    'pressure': header.get('pressure'),
+                    'block_id': header.get('block_id'),
+                    't': rec.get('t'),
+                    'score': rec.get('score'),
+                    'tier': rec.get('tier'),
+                    'label': rec.get('label'),
+                }
                 pred = rec.get('int') or {}
-                row.update({'brightness': pred.get('brightness'),
-                            'breathing': pred.get('breathing'),
-                            'simulated': pred.get('simulated')})
+                row.update({
+                    'brightness': pred.get('brightness'),
+                    'breathing': pred.get('breathing'),
+                    'simulated': pred.get('simulated'),
+                })
                 for k in feat_cols:
                     row[k] = (rec.get('feat') or {}).get(k)
                 tw.writerow(row)
                 n_t += 1
+
             sr = summary.get('self_report') or {}
             ts = summary.get('tier_s') or [None, None, None]
+            srch = summary.get('search') or {}
             sw.writerow({
-                'session_id': sid, 'pseudonym': summary.get('pseudonym') or header.get('pseudonym'),
+                'session_id': sid,
+                'pseudonym': pseudo,
                 'condition': header.get('condition'),
                 'ambient_enabled': header.get('ambient_enabled'),
                 'pressure': header.get('pressure'),
@@ -665,92 +815,65 @@ def export_dataset(dest_dir, dedupe=True):
                 'order_row': header.get('order_row'),
                 'pinned_model': header.get('pinned_model'),
                 'protocol': header.get('protocol'),
-                'tick_hz': header.get('tick_hz'), 'started': header.get('started') or summary.get('ended'),
-                'duration_s': summary.get('duration_s'), 'ticks': summary.get('ticks'),
-                'score_mean': summary.get('score_mean'), 'score_peak': summary.get('score_peak'),
+                'tick_hz': header.get('tick_hz'),
+                'started': header.get('started') or summary.get('ended'),
+                'ended': summary.get('ended'),
+                'complete': is_complete,
+                'chain_ok': chain_ok,
+                'demo': summary.get('demo'),
+                'duration_s': summary.get('duration_s'),
+                'ticks': summary.get('ticks'),
+                'score_mean': summary.get('score_mean'),
+                'score_peak': summary.get('score_peak'),
                 'peak_at_s': summary.get('peak_at_s'),
-                'calm_s': ts[0], 'mild_s': ts[1], 'elevated_s': ts[2],
-                'episodes': summary.get('episodes'), 'breathing': summary.get('breathing'),
+                'calm_s': ts[0],
+                'mild_s': ts[1],
+                'elevated_s': ts[2],
+                'episodes': summary.get('episodes'),
+                'breathing': summary.get('breathing'),
                 'notif_held': summary.get('notif_held'),
-                'sr_stress': sr.get('stress_0_10'), 'sr_valence': sr.get('valence_0_10'),
+                'sr_stress': sr.get('stress_0_10'),
+                'sr_valence': sr.get('valence_0_10'),
                 'device': header.get('device'),
                 'journal_note': (summary.get('journal') or {}).get('note'),
                 'journal_reflection': (summary.get('journal') or {}).get('reflection'),
+                'search_searches': srch.get('searches'),
+                'search_tasks': srch.get('tasks'),
+                'search_surveys': srch.get('surveys'),
+                'search_sus_mean': srch.get('sus_mean'),
             })
             n_s += 1
-    res = {'ticks': n_t, 'sessions': n_s, 'skipped': n_skip,
-           'ticks_csv': ticks_path, 'sessions_csv': sess_path}
-    res.update(_export_search(dest_dir))
-    return res
+            if is_complete:
+                n_complete += 1
+            else:
+                n_incomplete += 1
 
-
-def _export_search(dest_dir):
-    """Aura Search CSVs: one row per search, per search event, per task event and
-    per questionnaire. Joined to sessions.csv by session_id."""
-    search_cols = ['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure', 'block_id',
-                   't', 'search_id', 'task_id', 'query',
-                   'query_hash', 'query_words', 'adaptive', 'policy', 'state', 'confidence', 'stress',
-                   'camera', 'camera_valence', 'camera_arousal',
-                   'reformulation', 'query_uncertain', 'provider', 'n_sources', 'n_claims',
-                   'n_claims_shown', 'widgets', 'topology', 'layout_source', 'model_facts',
-                   'model_layout', 'ungrounded_removed', 'evaluative_cells', 'ms_retrieval',
-                   'ms_stageA', 'ms_stageB', 'ms_total', 'typing_kps', 'typing_error_rate']
-    event_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id',
-                  't', 'kind', 'search_id', 'target', 'from', 'latency_s', 'reason']
-    task_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set',
-                 't', 'event', 'task_id', 'task', 'duration_s', 'searches', 'timed_out']
-    sam_tlx = ['sam_valence', 'sam_arousal', 'sam_dominance',
-               'tlx_mental', 'tlx_physical', 'tlx_temporal', 'tlx_performance',
-               'tlx_effort', 'tlx_frustration',
-               'personalization', 'control', 'trust', 'success']
-    survey_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id',
-                    't', 'kind', 'task_id', 'completed']
-                   + sam_tlx + ['raw_tlx', 'sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text'])
-    paths = {k: os.path.join(dest_dir, k + '.csv')
-             for k in ('searches', 'search_events', 'tasks', 'surveys')}
-    counts = dict.fromkeys(paths, 0)
-    with open(paths['searches'], 'w', encoding='utf-8', newline='') as f1, \
-         open(paths['search_events'], 'w', encoding='utf-8', newline='') as f2, \
-         open(paths['tasks'], 'w', encoding='utf-8', newline='') as f3, \
-         open(paths['surveys'], 'w', encoding='utf-8', newline='') as f4:
-        w = {'searches': csv.DictWriter(f1, fieldnames=search_cols, extrasaction='ignore'),
-             'search_events': csv.DictWriter(f2, fieldnames=event_cols, extrasaction='ignore'),
-             'tasks': csv.DictWriter(f3, fieldnames=task_cols, extrasaction='ignore'),
-             'surveys': csv.DictWriter(f4, fieldnames=survey_cols, extrasaction='ignore')}
-        for x in w.values():
-            x.writeheader()
-        for path in list_sessions():
-            try:
-                d = _read_session_full(path)
-            except Exception as e:      # unreadable file: skip it, keep exporting
-                print('[research] skipped {}: {}'.format(os.path.basename(path), e), file=sys.stderr)
-                continue
-            if not d['header'] or not d['summary']:
-                continue                # aborted/crashed session, as in export_dataset()
-            h = d['header']
-            base = {'session_id': h.get('session_id') or os.path.basename(path)[:-6],
-                    'pseudonym': h.get('pseudonym'), 'condition': h.get('condition'),
-                    'ambient_enabled': h.get('ambient_enabled'),
-                    'pressure': h.get('pressure'), 'block_id': h.get('block_id'),
-                    'task_set': h.get('task_set')}
             for r in d['search']:
                 tm, qt = r.get('timings_ms') or {}, r.get('query_typing') or {}
-                row = dict(base)
-                row.update({k: r.get(k) for k in search_cols if k in r})
-                row.update(n_sources=len(r.get('source_domains') or []),
-                           n_claims_shown=len(r.get('claims_shown') or []),
-                           widgets='|'.join(r.get('widgets') or []),
-                           ms_retrieval=tm.get('retrieval'), ms_stageA=tm.get('stageA'),
-                           ms_stageB=tm.get('stageB'), ms_total=tm.get('total'),
-                           typing_kps=qt.get('keys_per_second'),
-                           typing_error_rate=qt.get('error_rate'))
+                row = _merge_meta(base, {k: r.get(k) for k in search_cols if k in r})
+                row.update(
+                    source_domains='|'.join(r.get('source_domains') or []),
+                    n_sources=len(r.get('source_domains') or []),
+                    claims_shown='|'.join(str(x) for x in (r.get('claims_shown') or [])),
+                    n_claims_shown=len(r.get('claims_shown') or []),
+                    widgets='|'.join(r.get('widgets') or []),
+                    ms_retrieval=tm.get('retrieval'),
+                    ms_stageA=tm.get('stageA'),
+                    ms_stageB=tm.get('stageB'),
+                    ms_total=tm.get('total'),
+                    typing_kps=qt.get('keys_per_second'),
+                    typing_error_rate=qt.get('error_rate'),
+                    typing_mean_dwell=qt.get('mean_dwell'),
+                    typing_mean_flight=qt.get('mean_flight'),
+                    typing_std_flight=qt.get('std_flight'),
+                )
                 w['searches'].writerow(row)
                 counts['searches'] += 1
             for r in d['search_event']:
-                w['search_events'].writerow({**base, **r})
+                w['search_events'].writerow(_merge_meta(base, r))
                 counts['search_events'] += 1
             for r in d['task']:
-                w['tasks'].writerow({**base, **r})
+                w['tasks'].writerow(_merge_meta(base, r))
                 counts['tasks'] += 1
             for r in d['survey']:
                 a, sc = r.get('answers') or {}, r.get('scores') or {}
@@ -762,19 +885,85 @@ def _export_search(dest_dir):
                 row.update({k: a.get(k) for k in sam_tlx})
                 w['surveys'].writerow(row)
                 counts['surveys'] += 1
-    return {k + '_rows': v for k, v in counts.items()} | {k + '_csv': v for k, v in paths.items()}
+
+    manifest_path = os.path.join(dest_dir, 'export_manifest.json')
+    all_chains_ok = len(bad_chains) == 0
+    manifest = {
+        'exported_at': _now(),
+        'app': APP_NAME,
+        'protocol': PROTOCOL_VERSION,
+        'consent_version': CONSENT_VERSION,
+        'include_incomplete': bool(include_incomplete),
+        'sessions': n_s,
+        'finalized_sessions': n_complete,
+        'incomplete_sessions_included': n_incomplete,
+        'skipped_incomplete': n_skip,
+        'participants': len(pseudonyms_seen),
+        'pseudonyms': sorted(pseudonyms_seen),
+        'all_chains_ok': all_chains_ok,
+        'bad_chain_sessions': bad_chains,
+        'counts': {
+            'ticks': n_t,
+            'searches': counts['searches'],
+            'search_events': counts['search_events'],
+            'tasks': counts['tasks'],
+            'surveys': counts['surveys'],
+        },
+        'privacy_note': (
+            'De-identified export: pseudonym is the salted SHA-256 digest of the '
+            'participant code. Raw participant codes and the salt are never included.'
+        ),
+    }
+    _write_json(manifest_path, manifest)
+
+    res = {
+        'ticks': n_t,
+        'sessions': n_s,
+        'skipped': n_skip,
+        'participants': len(pseudonyms_seen),
+        'all_chains_ok': all_chains_ok,
+        'ticks_csv': ticks_path,
+        'sessions_csv': sess_path,
+        'manifest_json': manifest_path,
+    }
+    res.update({k + '_rows': v for k, v in counts.items()})
+    res.update({k + '_csv': v for k, v in search_paths.items()})
+    return res
 
 
 def audit():
-    """Summarise what is on disk and whether every chain verifies."""
+    """Summarise what is on disk, completeness, and whether every chain verifies."""
     sessions = list_sessions()
     results = [verify_session(p) for p in sessions]
     ok = all(r[0] for r in results) if results else True
+    finalized = 0
+    incomplete_sessions = []
+    by_pseudonym = {}
+    for p in sessions:
+        try:
+            hdr, _ticks, summ = _read_session(p)
+        except Exception:
+            hdr, summ = {}, {}
+        pseudo = (summ.get('pseudonym') or hdr.get('pseudonym')
+                  or os.path.basename(os.path.dirname(p)) or 'unknown')
+        bucket = by_pseudonym.setdefault(pseudo, {'total': 0, 'finalized': 0, 'incomplete': 0})
+        bucket['total'] += 1
+        if hdr and summ:
+            finalized += 1
+            bucket['finalized'] += 1
+        else:
+            incomplete_sessions.append(os.path.basename(p))
+            bucket['incomplete'] += 1
     return {
-        'data_root':   DATA_ROOT,
-        'consent':     consent_status().get('granted', False),
-        'sessions':    len(sessions),
-        'chain_ok':    ok,
-        'bad':         [p for p, r in zip(sessions, results) if not r[0]],
-        'retention_days': 180,
+        'data_root':          DATA_ROOT,
+        'consent':            consent_status().get('granted', False),
+        'sessions':           len(sessions),
+        'finalized':          finalized,
+        'incomplete':         len(incomplete_sessions),
+        'incomplete_sessions': incomplete_sessions,
+        'participants':       len(by_pseudonym),
+        'by_pseudonym':       by_pseudonym,
+        'chain_ok':           ok,
+        'bad':                [p for p, r in zip(sessions, results) if not r[0]],
+        'retention_days':     180,
     }

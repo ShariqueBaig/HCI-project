@@ -9,6 +9,7 @@ import copy
 import json
 import os
 import random
+import sys
 import threading
 import time
 
@@ -39,6 +40,9 @@ V2_DEFAULTS = dict(
     study_pin_model='openai/gpt-4.1-nano',
     auto_bright=False,
     auto_music=False,
+    vol_calm=70,
+    vol_mild=55,
+    vol_elev=35,
     focus_mode=True,
     theme='light',                   # Positive polarity default (Piepenbrock et al. 2013/2014)
     auto_adapt=True,
@@ -234,6 +238,8 @@ class AuraController:
         # Research recording + blinding
         self._collector = None
         self._log_start = 0.0
+        self._tick_errors = 0
+        self._tick_err_logged = False
         self._pending_finalize = False
         self._pending_summary = None
         self._sync_status = self.sync.status_line() if self.sync else 'off'
@@ -363,8 +369,9 @@ class AuraController:
 
         # Audio volume target
         if self._ambient_enabled() and self.settings['auto_music'] and self._audio_available():
-            vol_keys = ['vol_calm', 'vol_mild', 'vol_elev']
-            self._vol_target = self.settings[vol_keys[tier]]
+            vol_keys = ('vol_calm', 'vol_mild', 'vol_elev')
+            vol_defaults = (70, 55, 35)
+            self._vol_target = self.settings.get(vol_keys[tier], vol_defaults[tier])
         else:
             self._vol_target = None
 
@@ -711,13 +718,19 @@ class AuraController:
         cloud_on = bool(self.sync and self.sync.enabled)
         if cloud_on:
             self._sync_refresh()
+        code = (self.settings.get('participant_code') or '').strip()
+        code_pseudo = research.pseudonym(code) if code else None
+        consent_pseudo = st.get('pseudonym')
+        mismatch = bool(st.get('granted') and code and consent_pseudo and code_pseudo != consent_pseudo)
         return {
             'granted': bool(st.get('granted')),
             'version': st.get('version'),
             'required_version': research.CONSENT_VERSION,
             'granted_at': st.get('granted_at'),
             'store_queries': bool(st.get('store_queries', True)),
-            'participant_code': self.settings.get('participant_code', ''),
+            'participant_code': code,
+            'pseudonym': code_pseudo or consent_pseudo,
+            'pseudonym_mismatch': mismatch,
             'local_sessions': n,
             'cloud_sync_enabled': cloud_on,
             'cloud_status': self._sync_status,
@@ -752,35 +765,44 @@ class AuraController:
             res = self.sync.delete_participant(pseudo)
             cloud_deleted = res.get('deleted', 0)
         removed = research.revoke_consent(purge=True) if self._persist else 0
+        self.settings['participant_code'] = ''
         self._sync_refresh()
         return {'withdrawn': True, 'local_deleted': removed, 'cloud_deleted': cloud_deleted}
 
     def start_recording(self):
         if self._collector is not None:
             return self.recording_status()
-        if not research.consent_status().get('granted'):
+        st = research.consent_status()
+        if not st.get('granted'):
             raise PermissionError('Consent v4 must be saved before recording.')
         code = (self.settings.get('participant_code') or '').strip()
         if not code:
             raise PermissionError('Participant code is required before recording.')
+        if st.get('pseudonym') and research.pseudonym(code) != st.get('pseudonym'):
+            raise PermissionError('Consent on file does not match participant code — please update consent before recording.')
         cond = self.settings.get('study_condition') or 'intervention'
-        self.stats.reset()
-        self._pending_finalize = False
-        self._pending_summary = None
-        self._collector = research.ResearchCollector(
-            code, tick_hz=1.0 / self.POLL_S, condition=cond,
-            metadata={
-                'ambient_enabled': bool(self.settings.get('ambient_enabled', True)),
-                'pressure': self.settings.get('study_pressure', 'calm'),
-                'block_id': (self.settings.get('study_block_id') or '').strip(),
-                'task_set': (self.settings.get('study_task_set') or '').strip(),
-                'order_row': (self.settings.get('study_order_row') or '').strip(),
-                'pinned_model': (self.settings.get('study_pin_model') or '').strip(),
-            },
-        )
-        self._log_start = time.time()
-        # Automatically enforce participant blinding when a recording begins
-        self.lab_unlocked = False
+        with self._lock:
+            if self._collector is not None:
+                return self.recording_status()
+            self.stats.reset()
+            self._pending_finalize = False
+            self._pending_summary = None
+            self._tick_errors = 0
+            self._tick_err_logged = False
+            self._log_start = time.time()
+            self._collector = research.ResearchCollector(
+                code, tick_hz=1.0 / self.POLL_S, condition=cond,
+                metadata={
+                    'ambient_enabled': bool(self.settings.get('ambient_enabled', True)),
+                    'pressure': self.settings.get('study_pressure', 'calm'),
+                    'block_id': (self.settings.get('study_block_id') or '').strip(),
+                    'task_set': (self.settings.get('study_task_set') or '').strip(),
+                    'order_row': (self.settings.get('study_order_row') or '').strip(),
+                    'pinned_model': (self.settings.get('study_pin_model') or '').strip(),
+                },
+            )
+            # Automatically enforce participant blinding when a recording begins
+            self.lab_unlocked = False
         return self.recording_status()
 
     def stop_recording(self):
@@ -818,22 +840,29 @@ class AuraController:
         return self.recording_status()
 
     def _close_log(self, sync=True):
-        if self._collector is not None:
+        with self._lock:
+            collector = self._collector
+            self._collector = None
+        if collector is not None:
             try:
-                self._collector.end(self._pending_summary or self.stats.summary())
+                collector.end(self._pending_summary or self.stats.summary())
             except Exception as e:
                 print('[Aura] close session error:', e)
-            self._collector = None
             if sync and self.sync and self.sync.enabled:
                 self._sync_refresh()
                 threading.Thread(target=self._sync_once, daemon=True).start()
 
     def _log_tick(self, feats):
-        if not self._collector or self._pending_finalize:
+        with self._lock:
+            collector = self._collector
+            pending = self._pending_finalize
+            log_start = self._log_start
+        if not collector or pending:
             return
         try:
-            self._collector.log_tick(
-                time.time() - self._log_start,
+            t_s = max(0.0, time.time() - log_start) if log_start > 0 else collector._t()
+            collector.log_tick(
+                t_s,
                 self.engine.score,
                 self.engine.tier,
                 feats,
@@ -842,15 +871,20 @@ class AuraController:
                 simulated=int(self._sim_ticks > 0),
                 label='demo' if self._demo_target is not None else 'live',
             )
-        except Exception:
-            pass
+        except Exception as e:
+            self._tick_errors += 1
+            if not self._tick_err_logged:
+                self._tick_err_logged = True
+                print(f'[Aura] tick log error: {e}', file=sys.stderr)
 
     def recording_status(self):
-        elapsed = int(max(0, time.time() - self._log_start)) if self._collector else 0
+        elapsed = int(max(0, time.time() - self._log_start)) if (self._collector and self._log_start > 0) else 0
         return {
             'recording': self._collector is not None,
             'pending_finalize': self._pending_finalize,
             'elapsed_s': elapsed,
+            'ticks_logged': getattr(self._collector, '_n_ticks', 0) if self._collector else 0,
+            'tick_errors': self._tick_errors,
             'summary': self._pending_summary or self.stats.summary(),
         }
 
@@ -1039,7 +1073,7 @@ class AuraController:
                 'auto_bright': bool(self.settings['auto_bright']),
                 'focus_mode': bool(self.settings['focus_mode']),
                 'auto_music': bool(self.settings['auto_music']),
-                'theme': self.settings.get('theme', 'dark'),
+                'theme': self.settings.get('theme', 'light'),
                 'auto_adapt': bool(self.settings.get('auto_adapt', True)),
                 'view_mode_override': self.settings.get('view_mode_override', ''),
                 'onboarding_complete': bool(self.settings.get('onboarding_complete', False)),

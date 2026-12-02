@@ -70,6 +70,10 @@ class ResearchBridge:
         with self._lock:
             return self._end_locked('end')
 
+    def abandon_task(self):
+        with self._lock:
+            return self._end_locked('abandon')
+
     def _end_locked(self, event):
         t = self.task
         if not t:
@@ -150,9 +154,11 @@ class ResearchBridge:
             if raw_tlx is not None:
                 scores['raw_tlx'] = raw_tlx
             if task_stats:
+                raw_success = answers.get('success')
+                success_val = 3.0 if raw_success is None else float(raw_success)
                 eff, effect = compute_iso_metrics(
                     completed=bool(answers.get('completed')),
-                    task_accuracy=float(answers.get('success', 3) - 1) * 25.0,     # 1..5 -> 0..100
+                    task_accuracy=(success_val - 1.0) * 25.0,     # 1..5 -> 0..100
                     error_count=0, time_sec=task_stats.get('duration_s', 0),
                     clicks=max(1, task_stats.get('searches', 1)), rage_clicks=task_stats.get('rage', 0))
                 scores.update(efficiency=eff, effectiveness=effect)

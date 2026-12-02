@@ -1,5 +1,6 @@
 import { Compass, ExternalLink, Pause, Play, Sparkles, Volume2 } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { apiPost } from '../../api';
 import type { Claim, SourceItem, StageA, ViewPolicyName } from '../../types';
 import { UnifiedBreathing } from '../UnifiedBreathing';
 
@@ -133,6 +134,7 @@ function CiteBadge({ id, source, onJump }: { id: string; source: SourceItem; onJ
               target="_blank"
               rel="noopener noreferrer"
               data-source-link
+              data-source-id={id}
               className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
               style={{ color: 'var(--aura-calm)' }}
             >
@@ -373,7 +375,7 @@ export function SourceList({ source_ids, compact }: { source_ids: string[]; comp
               className={`rounded-lg border transition-colors ${compact ? 'px-3 py-2' : 'p-3'}`}
               style={{ ...card, borderColor: g.focusSource === id ? 'var(--aura-calm)' : 'var(--aura-border)' }}
             >
-              <a href={s.url} target="_blank" rel="noopener noreferrer" data-source-link className="flex items-baseline gap-2 font-medium hover:underline">
+              <a href={s.url} target="_blank" rel="noopener noreferrer" data-source-link data-source-id={id} className="flex items-baseline gap-2 font-medium hover:underline">
                 <span className="text-xs tabular-nums" style={muted}>{id.slice(1)}</span>
                 <span className={compact ? 'text-sm' : ''}>{s.title}</span>
                 <ExternalLink size={12} className="shrink-0 self-center" style={muted} aria-hidden />
@@ -416,7 +418,15 @@ export function FacetChips({ facets }: { facets: string[] }) {
   return (
     <section aria-label="Explore by">
       <Heading>Explore by</Heading>
-      <Chips items={facets} label="Facets" accent onPick={(f) => g.onQuery(`${g.stageA.key_entities[0] ?? ''} ${f}`.trim())} />
+      <Chips
+        items={facets}
+        label="Facets"
+        accent
+        onPick={(f) => {
+          void apiPost('/api/search/event', { kind: 'facet', search_id: g.searchId, target: f }).catch(() => undefined);
+          g.onQuery(`${g.stageA.key_entities[0] ?? ''} ${f}`.trim());
+        }}
+      />
     </section>
   );
 }
@@ -426,7 +436,14 @@ export function FollowUpChips({ queries }: { queries: string[] }) {
   return (
     <section aria-label="Search next">
       <Heading>Search next</Heading>
-      <Chips items={queries} label="Follow-up searches" onPick={g.onQuery} />
+      <Chips
+        items={queries}
+        label="Follow-up searches"
+        onPick={(q) => {
+          void apiPost('/api/search/event', { kind: 'followup', search_id: g.searchId, target: q }).catch(() => undefined);
+          g.onQuery(q);
+        }}
+      />
     </section>
   );
 }
@@ -436,7 +453,14 @@ export function ClarifierChips({ question, options }: { question: string; option
   return (
     <section aria-label="Narrow it down" className="rounded-xl border p-4" style={card}>
       <p className="aura-readable mb-3 font-medium">{question}</p>
-      <Chips items={options} label="Options" onPick={(o) => g.onQuery(`${g.stageA.key_entities[0] ?? ''} ${o}`.trim())} />
+      <Chips
+        items={options}
+        label="Options"
+        onPick={(o) => {
+          void apiPost('/api/search/event', { kind: 'clarifier', search_id: g.searchId, target: o }).catch(() => undefined);
+          g.onQuery(`${g.stageA.key_entities[0] ?? ''} ${o}`.trim());
+        }}
+      />
     </section>
   );
 }

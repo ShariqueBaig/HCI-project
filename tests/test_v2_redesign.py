@@ -154,6 +154,7 @@ class ServerV2ApiTests(unittest.TestCase):
     def test_blinded_mode_blocks_simulation_and_settings_until_unlocked(self):
         class FakeCollector:
             closed = False
+            def log_search_event(self, *a, **k): pass
             def end(self, *a, **k): pass
         self.ctrl._collector = FakeCollector()
         self.ctrl.lock_lab()
@@ -214,24 +215,43 @@ class ServerV2ApiTests(unittest.TestCase):
 
     def test_study_audit_export_and_zip(self):
         import io
+        import shutil
         import zipfile
-        au = self.client.get('/api/app/study/audit', headers=self.hdr)
-        self.assertEqual(au.status_code, 200)
-        self.assertIn('chain_ok', au.json())
-        self.assertIn('sessions', au.json())
+        from unittest.mock import patch
+        from backend import paths as paths_mod
+        from backend import research
 
-        ex = self.client.post('/api/app/study/export', headers=self.hdr)
-        self.assertEqual(ex.status_code, 200)
-        self.assertIn('export_dir', ex.json())
-        self.assertTrue(os.path.isdir(ex.json()['export_dir']))
+        tmp = tempfile.mkdtemp(prefix='aura_v2_export_')
+        saved = {k: getattr(research, k) for k in ('DATA_ROOT', 'CONSENT_FILE', 'SALT_FILE', 'SESSIONS_DIR')}
+        try:
+            research.DATA_ROOT = os.path.join(tmp, 'data')
+            research.CONSENT_FILE = os.path.join(research.DATA_ROOT, 'consent.json')
+            research.SALT_FILE = os.path.join(research.DATA_ROOT, '.salt')
+            research.SESSIONS_DIR = os.path.join(research.DATA_ROOT, 'sessions')
 
-        zp = self.client.get('/api/app/study/export.zip', headers=self.hdr)
-        self.assertEqual(zp.status_code, 200)
-        self.assertEqual(zp.headers['content-type'], 'application/zip')
-        with zipfile.ZipFile(io.BytesIO(zp.content)) as zf:
-            names = set(zf.namelist())
-            for expected in ('sessions.csv', 'ticks.csv', 'searches.csv', 'search_events.csv', 'tasks.csv', 'surveys.csv'):
-                self.assertIn(expected, names)
+            with patch.object(paths_mod, 'base_dir', return_value=tmp):
+                au = self.client.get('/api/app/study/audit', headers=self.hdr)
+                self.assertEqual(au.status_code, 200)
+                self.assertIn('chain_ok', au.json())
+                self.assertIn('sessions', au.json())
+
+                ex = self.client.post('/api/app/study/export', headers=self.hdr)
+                self.assertEqual(ex.status_code, 200)
+                self.assertIn('export_dir', ex.json())
+                self.assertTrue(ex.json()['export_dir'].startswith(tmp))
+                self.assertTrue(os.path.isdir(ex.json()['export_dir']))
+
+                zp = self.client.get('/api/app/study/export.zip', headers=self.hdr)
+                self.assertEqual(zp.status_code, 200)
+                self.assertEqual(zp.headers['content-type'], 'application/zip')
+                with zipfile.ZipFile(io.BytesIO(zp.content)) as zf:
+                    names = set(zf.namelist())
+                    for expected in ('sessions.csv', 'ticks.csv', 'searches.csv', 'search_events.csv', 'tasks.csv', 'surveys.csv', 'export_manifest.json'):
+                        self.assertIn(expected, names)
+        finally:
+            for k, v in saved.items():
+                setattr(research, k, v)
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def test_condition_switch_updates_live_state_and_rerender(self):
         self.ctrl.poll_once()

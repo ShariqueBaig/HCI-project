@@ -26,7 +26,7 @@ def _focus_existing_window(title=WINDOW_TITLE):
     try:
         user32 = ctypes.windll.user32
         hwnd = user32.FindWindowW(None, title)
-        if hwnd:
+        if hwnd and user32.IsWindowVisible(hwnd):
             user32.ShowWindow(hwnd, 9)  # SW_RESTORE
             user32.SetForegroundWindow(hwnd)
             return True
@@ -81,10 +81,11 @@ def open_search_window(url, force_new=False):
     if edge:
         try:
             _proc = subprocess.Popen(
-                [edge, '--app=' + url, '--window-size={},{}'.format(WIDTH, HEIGHT)],
-                creationflags=flags,
+                [edge, '--new-window', '--app=' + url, '--window-size={},{}'.format(WIDTH, HEIGHT)],
             )
-            return 'edge-app'
+            if _proc.poll() in (None, 0):
+                return 'edge-app'
+            print('[Aura] Edge app-mode exited early with code:', _proc.returncode)
         except Exception as e:
             print('[Aura] Edge app-mode launch failed:', e)
     webbrowser.open(url)

@@ -229,6 +229,8 @@ export interface AppStatus {
     recording: boolean;
     pending_finalize: boolean;
     elapsed_s: number;
+    ticks_logged?: number;
+    tick_errors?: number;
     summary: Record<string, unknown>;
   };
   consent: {
@@ -238,6 +240,8 @@ export interface AppStatus {
     granted_at?: string;
     store_queries: boolean;
     participant_code: string;
+    pseudonym?: string | null;
+    pseudonym_mismatch?: boolean;
     local_sessions: number;
     cloud_sync_enabled: boolean;
     cloud_status: string;

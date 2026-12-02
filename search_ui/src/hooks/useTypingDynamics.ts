@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { apiPost } from '../api';
 
 /**
@@ -22,6 +22,14 @@ export function useTypingDynamics(input: React.RefObject<HTMLInputElement | null
   const pending = useRef<KeyEvent[]>([]);
   // physical key -> {press time, kind}; e.code is used only as a map key, never sent
   const down = useRef(new Map<string, { d: number; k: Kind }>());
+
+  const flush = useCallback(async () => {
+    if (!enabled || !pending.current.length) return;
+    const events = pending.current.splice(0, pending.current.length);
+    await apiPost('/api/telemetry/typing', { events, now: performance.now() }).catch(() => {
+      /* the state just goes stale; search still works */
+    });
+  }, [enabled]);
 
   useEffect(() => {
     const el = input.current;
@@ -59,11 +67,7 @@ export function useTypingDynamics(input: React.RefObject<HTMLInputElement | null
     el.addEventListener('blur', onBlur);
 
     const timer = window.setInterval(() => {
-      if (!pending.current.length) return;
-      const events = pending.current.splice(0, pending.current.length);
-      apiPost('/api/telemetry/typing', { events, now: performance.now() }).catch(() => {
-        /* the state just goes stale; search still works */
-      });
+      void flush();
     }, FLUSH_MS);
 
     return () => {
@@ -72,5 +76,7 @@ export function useTypingDynamics(input: React.RefObject<HTMLInputElement | null
       el.removeEventListener('blur', onBlur);
       window.clearInterval(timer);
     };
-  }, [input, enabled]);
+  }, [input, enabled, flush]);
+
+  return flush;
 }

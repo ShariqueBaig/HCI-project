@@ -55,6 +55,16 @@ class BehaviourEvent(BaseModel):
     type: str = Field(pattern='^(rage_click|hesitation|backtrack|scroll_thrash|hover_abandon)$')
 
 
+class SearchInteractionEvent(BaseModel):
+    kind: str = Field(pattern='^(source_open|followup|clarifier|facet)$')
+    search_id: Optional[str] = Field(default=None, max_length=40)
+    target: Optional[str] = Field(default=None, max_length=200)
+
+
+class ExportRequest(BaseModel):
+    include_incomplete: bool = False
+
+
 MAX_SEARCHES = 50
 
 
@@ -164,9 +174,13 @@ UNCERTAIN_ERROR_RATE = 0.2
 def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, composer=None,
                research=None, controller=None):
     app = FastAPI(title='Aura v2', docs_url=None, redoc_url=None, openapi_url=None)
+    if controller is None:
+        from backend.daemon_controller import AuraController
+        controller = AuraController(standalone=True, persist=False, live_state=store)
+    app.state.controller = controller
     if research is None:
         from backend.search.research_bridge import ResearchBridge
-        research = ResearchBridge()
+        research = ResearchBridge(lambda: controller._collector)
     app.state.research = research
     last_task = {}
     if hub is None:
@@ -184,10 +198,6 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     if composer is None:
         from backend.search.composer import Composer
         composer = Composer(getattr(stage_a, 'llm', None))
-    if controller is None:
-        from backend.daemon_controller import AuraController
-        controller = AuraController(standalone=True, persist=False, live_state=store)
-    app.state.controller = controller
     searches = OrderedDict()
 
     from backend.search.composer import state_summary_from
@@ -609,6 +619,13 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         research.record_event(body.type, (view or {}).get('search_id'))
         return {'ok': True}
 
+    @app.post('/api/search/event')
+    def search_interaction_event(body: SearchInteractionEvent):
+        view = hub.anticipator.snapshot()['view']
+        sid = body.search_id or (view or {}).get('search_id')
+        research.record_event(body.kind, sid, target=body.target)
+        return {'ok': True, 'recorded': research.recording}
+
     # ------------------------------------------------- unified companion API --
 
     @app.get('/api/app/status')
@@ -678,6 +695,9 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     @app.post('/api/app/consent/withdraw')
     def app_consent_withdraw(body: ConsentWithdraw):
         try:
+            if body.confirm is True:
+                research.abandon_task()
+                last_task.clear()
             return controller.withdraw_consent(confirm=body.confirm)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
@@ -711,6 +731,9 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
 
     @app.post('/api/app/recording/finalize')
     def app_rec_finalize(body: RecordingFinalize):
+        if research.active_task_id() is not None:
+            research.abandon_task()
+        last_task.clear()
         return controller.finalize_recording(**body.model_dump())
 
     @app.get('/api/app/study/audit')
@@ -719,6 +742,11 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         rep = research_mod.audit()
         return {
             'sessions': rep['sessions'],
+            'finalized': rep['finalized'],
+            'incomplete': rep['incomplete'],
+            'incomplete_sessions': rep['incomplete_sessions'],
+            'participants': rep['participants'],
+            'by_pseudonym': rep['by_pseudonym'],
             'chain_ok': rep['chain_ok'],
             'bad_count': len(rep.get('bad') or []),
             'consent': rep['consent'],
@@ -726,33 +754,54 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             'data_root': rep['data_root'],
         }
 
+    @app.get('/api/app/study/pseudonym')
+    def app_study_pseudonym(code: str = ''):
+        from backend import research as research_mod
+        clean = (code or '').strip()
+        if not clean:
+            raise HTTPException(status_code=422, detail='participant code is required')
+        p = research_mod.pseudonym(clean)
+        rep = research_mod.audit()
+        counts = rep['by_pseudonym'].get(p, {'total': 0, 'finalized': 0, 'incomplete': 0})
+        return {'code': clean.upper(), 'pseudonym': p, 'sessions': counts}
+
     @app.post('/api/app/study/export')
-    def app_study_export():
+    def app_study_export(body: Optional[ExportRequest] = None):
         from backend import paths as paths_mod
         from backend import research as research_mod
         ts = time.strftime('%Y%m%d_%H%M%S')
         dest = os.path.join(paths_mod.base_dir(), 'exports', ts)
-        res = research_mod.export_dataset(dest)
+        inc = bool(body.include_incomplete) if body else False
+        res = research_mod.export_dataset(dest, include_incomplete=inc)
         res['export_dir'] = dest
         return res
 
     @app.get('/api/app/study/export.zip')
-    def app_study_export_zip():
+    def app_study_export_zip(include_incomplete: bool = False):
         import io
         import tempfile
         import zipfile
         from backend import research as research_mod
         buf = io.BytesIO()
+        ts = time.strftime('%Y%m%d_%H%M%S')
         with tempfile.TemporaryDirectory() as tmp:
-            research_mod.export_dataset(tmp)
+            res = research_mod.export_dataset(tmp, include_incomplete=include_incomplete)
             with zipfile.ZipFile(buf, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
                 for fn in sorted(os.listdir(tmp)):
-                    if fn.endswith('.csv'):
+                    if fn.endswith('.csv') or fn == 'export_manifest.json':
                         zf.write(os.path.join(tmp, fn), arcname=fn)
         return Response(
             content=buf.getvalue(),
             media_type='application/zip',
-            headers={'Content-Disposition': 'attachment; filename="aura_study_export.zip"'},
+            headers={
+                'Content-Disposition': f'attachment; filename="aura_study_export_{ts}.zip"',
+                'X-Aura-Export-Sessions': str(res['sessions']),
+                'X-Aura-Export-Skipped': str(res['skipped']),
+                'X-Aura-Export-Ticks': str(res['ticks']),
+                'X-Aura-Export-Searches': str(res['searches_rows']),
+                'X-Aura-Export-Tasks': str(res['tasks_rows']),
+                'X-Aura-Export-Surveys': str(res['surveys_rows']),
+            },
         )
 
     @app.get('/api/app/settings')
@@ -826,6 +875,8 @@ class SearchServer:
 
     def __init__(self, store, port=DEFAULT_PORT, token=None, ui_dist=None, get_collector=None, controller=None):
         self.store = store
+        if get_collector is None and controller is not None:
+            get_collector = lambda: controller._collector
         self.get_collector = get_collector
         self.controller = controller
         self.port = port

@@ -27,8 +27,18 @@ export function useBehaviourSignals(enabled = true) {
       openedAt = 0;
     };
     const onSourceOpen = (e: MouseEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.('a[data-source-link]')) {
+      const link = (e.target as HTMLElement | null)?.closest?.('a[data-source-link]') as HTMLAnchorElement | null;
+      if (link) {
         openedAt = performance.now();
+        let target = link.dataset.sourceId || '';
+        if (!target && link.href) {
+          try {
+            target = new URL(link.href).hostname.replace(/^www\./, '');
+          } catch {
+            target = '';
+          }
+        }
+        void apiPost('/api/search/event', { kind: 'source_open', target: target || undefined }).catch(() => undefined);
       }
     };
     window.addEventListener('focus', onReturn);
