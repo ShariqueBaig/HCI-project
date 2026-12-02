@@ -21,7 +21,8 @@ import shutil
 import subprocess
 import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+_HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = _HERE if os.path.isfile(os.path.join(_HERE, 'run.py')) else os.path.dirname(_HERE)
 SEP = ';' if os.name == 'nt' else ':'
 SEARCH_UI_DIR = os.path.join(ROOT, 'search_ui')
 SEARCH_UI_DIST = os.path.join(SEARCH_UI_DIR, 'dist', 'index.html')

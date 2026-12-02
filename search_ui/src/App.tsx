@@ -322,8 +322,11 @@ export default function App() {
   return (
     <div className="aura-atmosphere-canvas flex min-h-screen flex-col" data-calm-chrome={calmChrome ? 'true' : 'false'}>
       <header
-        className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6"
-        style={{ borderColor: 'var(--aura-border)' }}
+        className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 backdrop-blur-md sm:px-6"
+        style={{
+          borderColor: 'var(--aura-border)',
+          background: 'color-mix(in srgb, var(--aura-bg) 90%, transparent)',
+        }}
       >
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2.5">

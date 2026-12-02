@@ -151,8 +151,9 @@ class SpotifyController:
         if not self.configured:
             self.status = 'Spotify not configured'
             return False
-        if not self._busy.acquire(blocking=False):
+        if self._busy.is_set():
             return self.connected
+        self._busy.set()
         try:
             self.status = 'Waiting for browser...'
             # check_cache=False forces a real consent screen for this account.

@@ -60,6 +60,14 @@ export function WellnessView({
     loadCompanion();
   }, [loadCompanion]);
 
+  useEffect(() => {
+    if (!app?.audio.spotify_status?.includes('Waiting')) return;
+    const id = window.setInterval(() => {
+      onRefresh();
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, [app?.audio.spotify_status, onRefresh]);
+
   const toggleComfort = async (key: 'auto_bright' | 'focus_mode' | 'auto_music', val: boolean) => {
     await apiPost('/api/app/comfort', { [key]: val });
     onRefresh();
@@ -206,7 +214,8 @@ export function WellnessView({
                       </button>
                     </div>
                     <button type="button" onClick={() => void apiPost('/api/app/audio', { action: 'disconnect' }).then(onRefresh)}
-                      className="aura-target rounded-lg border text-xs" style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-muted)' }}>
+                      className="aura-target cursor-pointer rounded-lg border px-3 text-xs transition-opacity hover:opacity-80"
+                      style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-muted)' }}>
                       Disconnect Spotify
                     </button>
                   </>
@@ -214,9 +223,13 @@ export function WellnessView({
                   <>
                     <span className="text-xs" style={{ color: 'var(--aura-subtle)' }}>{a?.spotify_status}</span>
                     {a?.spotify_configured && (
-                      <button type="button" onClick={() => void apiPost('/api/app/audio', { action: 'connect' }).then(onRefresh)}
-                        className="aura-target rounded-lg border text-xs" style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-calm)' }}>
-                        Connect Spotify
+                      <button
+                        type="button"
+                        onClick={() => void apiPost('/api/app/audio', { action: 'connect' }).then(onRefresh)}
+                        className="aura-target cursor-pointer rounded-lg border px-3 text-xs font-medium transition-opacity hover:opacity-80"
+                        style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-calm)' }}
+                      >
+                        {a?.spotify_status?.includes('Waiting') ? 'Waiting for browser…' : 'Connect Spotify'}
                       </button>
                     )}
                   </>
