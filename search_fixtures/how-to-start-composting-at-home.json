@@ -1,6 +1,14 @@
 {
+  "id": "how-to-start-composting-at-home",
+  "task_set": "S1",
+  "type": "how-to",
   "query": "how to start composting at home",
   "task": "How-to: list the steps to begin composting",
+  "answer_key": [
+    "Combine nitrogen-rich green materials (kitchen scraps) and carbon-rich brown materials (dry leaves/cardboard).",
+    "Keep the pile moist like a damp sponge and aerate/turn it periodically.",
+    "Allow decomposition into dark crumbly humus before garden use."
+  ],
   "recorded_at": "2026-11-25",
   "recorded_provider": "wikipedia",
   "sources": [
@@ -49,5 +57,90 @@
       "published": "",
       "provider": "wikipedia"
     }
-  ]
+  ],
+  "stageA": {
+    "tldr": "To start composting at home, gather green and brown waste, choose a composting method like traditional, vermicomposting, or bokashi, and maintain proper conditions for decomposition. Regularly turn or manage the compost to facilitate breakdown and avoid odors.",
+    "tldr_source_ids": [
+      "s1",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Home composting involves decomposing household organic waste into nutrient-rich compost for soil improvement.",
+        "source_ids": [
+          "s1",
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Effective composting requires a mix of green waste (nitrogen-rich) and brown waste (carbon-rich).",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "Traditional composting can be done using open piles or windrows with regular turning for aeration.",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c4",
+        "text": "Vermicomposting uses worms like red wigglers to decompose organic waste into vermicompost, a nutrient-rich fertilizer.",
+        "source_ids": [
+          "s2"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Bokashi composting is an anaerobic method using specialized bran, suitable for indoor use and producing less odor.",
+        "source_ids": [
+          "s5"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c6",
+        "text": "Maintaining proper moisture, aeration, and temperature is essential for successful composting.",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "composting",
+      "vermicompost",
+      "bokashi",
+      "organic waste",
+      "soil",
+      "decomposition"
+    ],
+    "comparison_axes": [
+      "method type",
+      "indoor vs outdoor",
+      "speed of composting",
+      "odor management"
+    ],
+    "steps": [
+      "Gather green and brown organic waste materials.",
+      "Choose a composting method suitable for your space and needs (traditional, vermicomposting, or bokashi).",
+      "Set up your compost bin or pile in a well-drained, ventilated area.",
+      "Add waste materials in layers, maintaining a balance of green and brown materials.",
+      "Maintain moisture and aerate the compost regularly by turning or mixing.",
+      "Monitor temperature and moisture levels to ensure proper decomposition.",
+      "Wait for the compost to mature, which may take several months depending on the method."
+    ],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
 }

@@ -5,9 +5,21 @@ scored the same way. Pure functions, no I/O.
 * SUS        -- System Usability Scale, 10 items on 1..5 -> 0..100 (Brooke 1996).
 * ISO 9241-11 -- efficiency and effectiveness proxies, 0..100.
 * SAM        -- Self-Assessment Manikin, 1..9 (valence, arousal, dominance).
-* NASA-TLX   -- raw (unweighted) subscales, here 1..7 for mental demand,
-                frustration and effort (the three the webcam app used).
+* NASA-TLX   -- Raw (unweighted) 6 subscales on 0..100 (Hart & Staveland 1988):
+                mental, physical, temporal, performance, effort, frustration.
 """
+
+TLX_SUBSCALES = (
+    'tlx_mental', 'tlx_physical', 'tlx_temporal',
+    'tlx_performance', 'tlx_effort', 'tlx_frustration',
+)
+
+
+def compute_raw_tlx(answers):
+    """Mean of answered Raw NASA-TLX subscales (0..100). Returns None if none present."""
+    vals = [max(0.0, min(100.0, float(answers[k])))
+            for k in TLX_SUBSCALES if k in (answers or {}) and answers[k] is not None]
+    return round(sum(vals) / len(vals), 1) if vals else None
 
 SUS_ITEMS = (
     'I think that I would like to use this search often.',

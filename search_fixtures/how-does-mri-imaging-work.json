@@ -1,0 +1,145 @@
+{
+  "id": "how-does-mri-imaging-work",
+  "task_set": "S2",
+  "type": "explain",
+  "query": "how does magnetic resonance imaging MRI work",
+  "task": "Explain: how does MRI produce images of the body?",
+  "answer_key": [
+    "Strong magnetic fields align hydrogen protons in body tissues.",
+    "Radiofrequency pulses tip the protons out of alignment; as they relax they emit radio signals.",
+    "Gradient coils and computers reconstruct cross-sectional soft-tissue images without ionizing radiation."
+  ],
+  "recorded_at": "2026-11-30",
+  "recorded_provider": "tavily",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "How does an MRI work? (and what MRI stands for) | RadiologyScan",
+      "url": "https://radiologyscan.com.au/mri-basics",
+      "snippet": "How an MRI works, step by step 1. A strong magnet. You lie inside a large, tube-shaped magnet. Your body is mostly water, and each water molecule contains hydrogen atoms that behave like tiny compass needles. The magnet lines them all up.(#s2) 2. A radio-wave pulse. The scanner sends brief radio waves that knock those atoms out of alignment. 3. Listening to the echo. When the radio waves stop, ...",
+      "content": "How an MRI works, step by step 1. A strong magnet. You lie inside a large, tube-shaped magnet. Your body is mostly water, and each water molecule contains hydrogen atoms that behave like tiny compass needles. The magnet lines them all up.(#s2) 2. A radio-wave pulse. The scanner sends brief radio waves that knock those atoms out of alignment. 3. Listening to the echo. When the radio waves stop, the atoms spring back and give off a faint signal. Different tissues release this signal at different rates. 4. Building the picture. A computer reads these signals and reconstructs them into detailed cross-sectional images. That’s also why MRI is noisy — the loud knocking sound is the magnetic coils switching rapidly. You’ll be given ear protection. Why it’s so good for soft tissue Quick answer MRI stands for magnetic resonance imaging. Instead of radiation, it uses a strong magnet and radio waves to line up and then 'listen to' the water molecules in your body; a computer turns those signals into very detailed pictures — especially of soft tissues like the brain, spine and joints. Because there's no ionising radiation, it's very safe, though the strong magnet means metal must be screened carefully. Key takeaways MRI stands for magnetic resonance imaging. It uses a strong magnet and radio waves — not radiation. It reads the signal from the body's water molecules to build images. It's excellent for soft tissues and uses no ionising radiation.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s2",
+      "title": "How Does an MRI Machine Work? | NIST",
+      "url": "https://www.nist.gov/how-do-you-measure-it/how-does-mri-machine-work",
+      "snippet": "After the radiofrequency pulse passes through the body, the protons’ little magnets move back into their original positions. As the protons “relax” back into these positions, they release electromagnetic signals that the MRI machine “sees.” These signals contain information about the protons’ position in the body as well as their environment (such as healthy tissue or tumors). We’re not done yet, ...",
+      "content": "After the radiofrequency pulse passes through the body, the protons’ little magnets move back into their original positions. As the protons “relax” back into these positions, they release electromagnetic signals that the MRI machine “sees.” These signals contain information about the protons’ position in the body as well as their environment (such as healthy tissue or tumors). We’re not done yet, though. The MRI machine needs to repeat the process of firing radiofrequency pulses many times to build up images. Each time, the machine turns on spatially varying magnetic fields (known as magnetic field gradients) to encode the location of protons within the MRI signal. The spatial information is critical for creating a 3D image. An MRI machine contains a magnetic field, hence the “magnetic” in its name. When you enter the machine and the magnetic field turns on, the protons in your body respond strongly to this field. You can imagine each proton having a bar magnet pointing through it. The MRI system’s magnetic field lines up some of the bar magnets, so they are all pointing in the same direction. The MRI machine then uses a radiofrequency pulse of invisible light to tip the protons’ bar magnets out of this alignment. For the tipping to work correctly, this radio wave must have a particular frequency, which depends on the basic properties of the protons. This frequency matching is the “resonance” in MRI. If you’ve ever heard the phrase “on the same wavelength,” this is a similar concept!",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s3",
+      "title": "Magnetic Resonance Imaging (MRI)",
+      "url": "https://www.nibib.nih.gov/science-education/science-topics/magnetic-resonance-imaging-mri",
+      "snippet": "How does MRI work? MRI of a knee MRIs employ powerful magnets which produce a strong magnetic field that forces protons in the body to align with that field. When a radiofrequency current is then pulsed through the patient, the protons are stimulated, and spin out of equilibrium, straining against the pull of the magnetic field. When the radiofrequency field is turned off, the MRI sensors are ...",
+      "content": "How does MRI work? MRI of a knee MRIs employ powerful magnets which produce a strong magnetic field that forces protons in the body to align with that field. When a radiofrequency current is then pulsed through the patient, the protons are stimulated, and spin out of equilibrium, straining against the pull of the magnetic field. When the radiofrequency field is turned off, the MRI sensors are able to detect the energy released as the protons realign with the magnetic field. The time it takes for the protons to realign with the magnetic field, as well as the amount of energy released, changes depending on the environment and the chemical nature of the molecules. Physicians are able to tell the difference between various types of tissues based on these magnetic properties.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s4",
+      "title": "STEAM News - Magnetic Resonance Imaging: How MRI Machines Work",
+      "url": "https://steamnews.org/articles/engineering/magnetic-resonance-imaging-how-mri-machines-work",
+      "snippet": "As the machine slows down and stops emitting radio waves, protons now in a high-energy antiparallel state return to their original position. This process releases energy from the radio wave absorption process. Radio frequency coils in the machine then detect this energy. A signal is sent to a powerful computer that translates this information and generates detailed images of the body. It's ...",
+      "content": "As the machine slows down and stops emitting radio waves, protons now in a high-energy antiparallel state return to their original position. This process releases energy from the radio wave absorption process. Radio frequency coils in the machine then detect this energy. A signal is sent to a powerful computer that translates this information and generates detailed images of the body. It's important to note that the patient must remain completely still during the scan so that signals from the body’s protons can accurately be spotted and translated by the imaging software. The MRI machine sends out radio frequencies that make protons in the body flip their alignment. Protons are always moving, but the presence of a strong magnetic field influences the protons' motion. Protons can either align parallel to the magnetic field- moving in the same direction as the magnetic field and in a low energy state, or antiparallel to the magnetic field- moving in opposite direction and in a high energy state. MRI machines target parallel protons and send out energy in the form of radio waves to those protons to make them antiparallel. Once parallel protons have absorbed the radio waves and flipped direction to antiparallel, the machine moves on to the next step: imaging.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s5",
+      "title": "Exploring the Science: How Does Magnetic Resonance Imaging (MRI) Work? - CBD College",
+      "url": "https://www.cbd.edu?p=3863",
+      "snippet": "Magnetic Fields An MRI relies on magnets to align the hydrogen protons in your body’s water molecules. Hydrogen protons naturally spin in random directions, but when exposed to a strong magnetic field, they align, allowing the MRI to take images using radio waves. Radio Waves Once aligned, the radiofrequency pulses bounce off the protons, creating images of structures within the body. These ...",
+      "content": "Magnetic Fields An MRI relies on magnets to align the hydrogen protons in your body’s water molecules. Hydrogen protons naturally spin in random directions, but when exposed to a strong magnetic field, they align, allowing the MRI to take images using radio waves. Radio Waves Once aligned, the radiofrequency pulses bounce off the protons, creating images of structures within the body. These pulses momentarily knock the protons out of alignment, and as they return to their original position, the protons emit energy signals. Signal Detection and Image Formation Signal Detection and Image Formation The MRI machine captures these signals. While medical software then processes the signals to create detailed images of internal body structures. Different tissues in the body emit signals at varying rates, which is why MRI can distinguish between soft tissues like muscles, fat, and organs. What are the Key Components of an MRI Machine? Here are the critical components of an MRI machine: Magnet: MRI machines use a superconducting magnet that creates a strong, uniform magnetic field. Gradient Coils: These allow the MRI machine to focus on specific areas of the body, creating images for the doctor to review and make better diagnoses and treatment decisions.",
+      "published": "",
+      "provider": "tavily"
+    }
+  ],
+  "stageA": {
+    "tldr": "MRI works by using a strong magnet to align hydrogen protons in the body, then applying radio waves to disturb this alignment. As protons realign, they emit signals that are captured and processed into detailed images, especially of soft tissues.",
+    "tldr_source_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "MRI uses a strong magnet to align hydrogen protons in the body.",
+        "source_ids": [
+          "s1",
+          "s3",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Radiofrequency pulses disturb the protons' alignment, causing them to emit signals as they return to equilibrium.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3",
+          "s4",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "The signals emitted by protons are detected by the MRI sensors and processed into images by a computer.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s4",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c4",
+        "text": "Different tissues emit signals at different rates, allowing MRI to distinguish between various soft tissues.",
+        "source_ids": [
+          "s2",
+          "s3",
+          "s5"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "MRI does not use ionising radiation, making it a safe imaging technique for soft tissues.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c6",
+        "text": "The process involves repeated firing of radiofrequency pulses and the use of magnetic field gradients to encode spatial information.",
+        "source_ids": [
+          "s2"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "magnet",
+      "hydrogen protons",
+      "radio waves",
+      "MRI signals",
+      "soft tissues",
+      "imaging computer"
+    ],
+    "comparison_axes": [],
+    "steps": [],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
+}

@@ -1,6 +1,14 @@
 {
+  "id": "how-does-caffeine-affect-sleep",
+  "task_set": "S1",
+  "type": "explain",
   "query": "how does caffeine affect sleep",
   "task": "Explain: find out how caffeine changes sleep",
+  "answer_key": [
+    "Blocks adenosine receptors in the brain, promoting wakefulness.",
+    "Delays sleep onset and reduces total sleep time.",
+    "Reduces slow-wave (deep) sleep and can reduce REM sleep."
+  ],
   "recorded_at": "2026-11-25",
   "recorded_provider": "wikipedia",
   "sources": [
@@ -49,5 +57,65 @@
       "published": "",
       "provider": "wikipedia"
     }
-  ]
+  ],
+  "stageA": {
+    "tldr": "Caffeine consumption can delay sleep onset, reduce total sleep time, and alter sleep stages, leading to decreased sleep quality. It can cause or worsen sleep disorders when consumed close to bedtime.",
+    "tldr_source_ids": [
+      "s3"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Caffeine reduces slow-wave sleep in the early part of the sleep cycle and can reduce REM sleep later in the cycle.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "When caffeine is consumed immediately before bedtime or throughout the day, sleep onset may be delayed, and sleep quality decreased.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "High doses of caffeine in the late evening can increase sleep onset latency and episodes of wakefulness.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c4",
+        "text": "Caffeine acts by blocking adenosine receptors, which normally promote sleep, thereby increasing wakefulness.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Caffeine consumption is associated with difficulty falling asleep, especially in elderly people.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "caffeine",
+      "sleep",
+      "sleep stages",
+      "sleep quality",
+      "sleep disorder"
+    ],
+    "comparison_axes": [],
+    "steps": [],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
 }

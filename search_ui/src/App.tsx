@@ -36,10 +36,10 @@ const SIM_MOODS: HciState[] = ['focused', 'overwhelmed', 'fatigued', 'energized'
 const MOOD_TOKENS: Record<ViewPolicyName, { targetScale: number; typographyScale: number; lineHeight: number }> = {
   neutral: { targetScale: 1.0, typographyScale: 1.0, lineHeight: 1.55 },
   focused: { targetScale: 1.0, typographyScale: 1.0, lineHeight: 1.55 },
-  overwhelmed: { targetScale: 1.26, typographyScale: 1.1, lineHeight: 1.72 },
-  fatigued: { targetScale: 1.16, typographyScale: 1.14, lineHeight: 1.82 },
-  energized: { targetScale: 1.04, typographyScale: 1.02, lineHeight: 1.6 },
-  disoriented: { targetScale: 1.1, typographyScale: 1.06, lineHeight: 1.66 },
+  overwhelmed: { targetScale: 1.26, typographyScale: 1.15, lineHeight: 1.6 },
+  fatigued: { targetScale: 1.23, typographyScale: 1.2, lineHeight: 1.65 },
+  energized: { targetScale: 1.04, typographyScale: 1.04, lineHeight: 1.58 },
+  disoriented: { targetScale: 1.1, typographyScale: 1.1, lineHeight: 1.6 },
 };
 
 export default function App() {
@@ -73,7 +73,7 @@ export default function App() {
   const blinded = Boolean(app?.study.blinded);
   const labUnlocked = Boolean(app?.study.lab_unlocked);
   const isControl = (app?.study.condition ?? live?.condition) === 'control';
-  const theme: ThemeId = app?.comfort.theme ?? 'dark';
+  const theme: ThemeId = app?.comfort.theme ?? 'light';
   const autoAdapt = app?.comfort.auto_adapt ?? true;
   const overridePolicy = (localOverride || app?.comfort.view_mode_override || '') as ViewPolicyName | '';
   const activePolicyName: ViewPolicyName =

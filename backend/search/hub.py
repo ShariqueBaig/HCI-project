@@ -47,6 +47,31 @@ class StateHub:
         self._stop = threading.Event()
         self._thread = None
         self._sim = None              # {'state', 'started', 'until'} while a mood is simulated
+        self._yoked_schedule = ['overwhelmed', 'disoriented', 'fatigued', 'focused', 'energized', 'overwhelmed']
+        self._yoked_idx = 0
+        self._yoked_source = 'default matched schedule'
+
+    def set_yoked_schedule(self, policies, source='custom'):
+        clean = [p for p in (policies or []) if p in ('neutral', 'focused', 'overwhelmed', 'fatigued', 'energized', 'disoriented')]
+        if not clean:
+            raise ValueError('yoked schedule needs at least one valid policy')
+        with self._lock:
+            self._yoked_schedule = list(clean)
+            self._yoked_idx = 0
+            self._yoked_source = str(source)
+        return self.yoked_status()
+
+    def yoked_status(self):
+        with self._lock:
+            return {'schedule': list(self._yoked_schedule), 'index': self._yoked_idx, 'source': self._yoked_source}
+
+    def current_yoked_policy(self):
+        with self._lock:
+            return self._yoked_schedule[self._yoked_idx % len(self._yoked_schedule)]
+
+    def advance_yoked(self):
+        with self._lock:
+            self._yoked_idx = (self._yoked_idx + 1) % len(self._yoked_schedule)
 
     # ------------------------------------------------------- simulation --
     def simulate(self, state, duration_s=45.0, now=None):
@@ -110,13 +135,16 @@ class StateHub:
                 sim['state'], sim['remaining_s'])] + fused['evidence']
         vec = self.tracker.update(fused, now)
         condition = (live or {}).get('condition')
-        policy = policy_for(vec['committed_state'], condition)
+        yoked_pol = self.current_yoked_policy() if condition == 'yoked' else None
+        policy = policy_for(vec['committed_state'], condition, yoked_policy=yoked_pol)
         adaptive = condition != 'control'
         self.dense.add(now, {'committed': vec['committed_state'], 'state': vec['state'],
                              'stress': vec['stress']})
         view = self.anticipator.snapshot()['view']
         since = self.anticipator.view['rendered_at'] if view else now
-        antic = self.anticipator.decide(vec, adaptive, self.behaviour.counts_since(since),
+        # In yoked mode, do not couple anticipation offers to this user's own signals.
+        antic_adaptive = adaptive and condition != 'yoked'
+        antic = self.anticipator.decide(vec, antic_adaptive, self.behaviour.counts_since(since),
                                         self.dense, now)
         out = {
             'fused': vec,

@@ -211,7 +211,7 @@ class Composer:
         self.llm = llm
 
     def compose(self, query, stage_a, sources, policy, state_summary=None, trail=None, use_llm=True,
-                history=None):
+                history=None, pinned_model=None, temperature=0.2):
         t0 = time.perf_counter()
         meta = {'policy': policy['name'], 'source': 'template', 'model': None, 'note': '',
                 'tokens': dict(policy['tokens'])}   # applied to this layout only, client-side
@@ -222,11 +222,14 @@ class Composer:
             return dict(spec, **meta, report={}, ms=0)
         if use_llm and self.llm is not None and getattr(self.llm, 'key', ''):
             try:
+                kw = {'max_tokens': 3000, 'timeout': 30, 'temperature': temperature}
+                if pinned_model:
+                    kw['models'] = [pinned_model]
                 raw, model = self.llm.complete_json(
                     build_messages(query, stage_a, sources, policy,
                                    None if policy['name'] == 'neutral' else state_summary,
                                    None if policy['name'] == 'neutral' else history),
-                    max_tokens=3000, timeout=30, temperature=0.2)
+                    **kw)
                 meta.update(source='llm', model=model)
             except Exception as e:
                 meta['note'] = 'LLM unavailable ({}); template layout'.format(str(e)[:100])

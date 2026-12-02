@@ -1,0 +1,283 @@
+% !TeX program = pdflatex
+% ===========================================================================
+% Aura UI — Research Paper Draft (ACM CHI format)
+% Target track: CHI 2027 Interactive Demos (up to 6 pages excl. refs, due
+% Jan 21, 2027) / Posters (up to 4 pages, anonymous).
+% For anonymous review submission, change the class line to:
+%   \documentclass[manuscript,review,anonymous]{acmart}
+% ===========================================================================
+\documentclass[sigconf,nonacm]{acmart}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{balance}
+
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+
+\begin{document}
+
+\title{Adapt the Form, Not the Facts: State-Aware Generative Interfaces for Information Search Under Cognitive Strain}
+
+\author{Sharique Baig}
+\affiliation{%
+  \institution{Institute of Business Administration (IBA)}
+  \city{Karachi}
+  \country{Pakistan}
+}
+
+\author{Maira Aijaz}
+\affiliation{%
+  \institution{Institute of Business Administration (IBA)}
+  \city{Karachi}
+  \country{Pakistan}
+}
+
+\author{Barkhi Khan}
+\affiliation{%
+  \institution{Institute of Business Administration (IBA)}
+  \city{Karachi}
+  \country{Pakistan}
+}
+
+\author{Afshan Ejaz}
+\affiliation{%
+  \department{Department of Computer Science}
+  \institution{Institute of Business Administration (IBA)}
+  \city{Karachi}
+  \country{Pakistan}
+}
+\email{aejaz@iba.edu.pk}
+
+\begin{abstract}
+Generative AI search interfaces and overview panels increasingly synthesize answers as dynamic layouts, yet they compute presentation solely from the query: a user working calmly and a user rushing under time pressure receive the same density, widget topology, and interaction load. We present \textbf{Aura UI}, a desktop ambient computing and state-aware generative-UI (GenUI) search system that adapts \emph{presentation} to a user's inferred interaction state while keeping \emph{factual content} invariant. Aura UI enforces a two-stage \emph{``facts, then form''} architecture: Stage~A synthesizes cited claims from retrieved sources in a state-blind pass, while Stage~B composes interface widgets within deterministic policy guardrails conditioned on peripheral behavioral telemetry (system-wide and search-box keystroke dynamics, mouse agility, interaction friction, and optional local facial expression sensing). A deterministic grounding validator verifies every Stage~B specification against Stage~A's vocabulary, numbers, and claim identifiers before rendering, and a silent-by-default mixed-initiative loop offers reversible layout changes only when sustained evidence of strain or struggle accumulates. In an offline benchmark across three recorded search tasks and six policies ($36$ LLM-composed specifications using \texttt{openai/gpt-4.1-nano}), $14$ of $36$ specifications ($38.9\%$) exhibited pre-validation lexical or numeric drift ($42$ ungrounded elements total, peaking at $22$ in exploratory layouts); the validator intercepted all drifts, achieving $100\%$ claim-level truth invariance at a median Stage~B composition latency of $3.21\,\text{s}$ ($<1\,\text{ms}$ via deterministic templates). We pair this system contribution and technical evaluation with our pre-study protocol for a counterbalanced within-subjects human evaluation ($N=36$) incorporating a yoked-adaptation control.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+ <concept>
+  <concept_id>10003120.10003121.10003129</concept_id>
+  <concept_desc>Human-centered computing~Interactive systems and tools</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+ <concept>
+  <concept_id>10002951.10003317.10003331</concept_id>
+  <concept_desc>Information systems~Users and interactive retrieval</concept_desc>
+  <concept_significance>500</concept_significance>
+ </concept>
+</ccs2012>
+\end{CCSXML}
+
+\ccsdesc[500]{Human-centered computing~Interactive systems and tools}
+\ccsdesc[500]{Information systems~Users and interactive retrieval}
+
+\keywords{Generative UI, Adaptive Interfaces, State-Aware Search, Cognitive Load, Mixed-Initiative Interaction, Grounded Generation}
+
+\maketitle
+
+\section{Introduction}
+
+Large language models (LLMs) are rapidly reshaping information search. Rather than returning a uniform list of ten blue links, modern search engines and AI assistants synthesize summaries, comparisons, and custom widget layouts directly on the results page~\cite{leviathan2026genui,chen2025generative}. Yet nearly all generative search and generative-UI (GenUI) systems optimize a stateless mapping $\text{interface} = f(\text{query})$, or at best $f(\text{query}, \text{static profile})$~\cite{peng2026personalization}. They ignore a searcher's moment-to-moment cognitive and behavioral state.
+
+Interactive information retrieval research shows that this omission is consequential. Under time pressure, searchers issue shorter or more rapid queries, inspect fewer documents, and process evidence more shallowly~\cite{crescenzi2015time}. Cognitive load theory similarly predicts that presenting dense multi-column comparisons, branching facets, and open-ended follow-ups to an already overloaded user increases extraneous processing and degrades decision quality~\cite{sweller1988cognitive}. Conversely, aggressively simplifying every interface harms calm, exploratory, or analytical users who value density and breadth~\cite{findlater2004menus,gajos2006adaptive}.
+
+Designing state-aware generative interfaces introduces three intertwined HCI and systems hazards:
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{Epistemic drift:} If an LLM generates facts and UI simultaneously while conditioned on user distress, it may alter, omit, or fabricate claims to sound reassuring or brief~\cite{ji2023hallucination,liu2023verifiability}.
+    \item \textbf{Paternalism and flicker:} Affective and behavioral inference is noisy and person-dependent~\cite{vizer2009stress,epp2011keystroke,barrett2019emotional}. Unstable or uninvited re-layouts erode user agency and predictability~\cite{hook2000steps,horvitz1999mixed,amershi2019guidelines}.
+    \item \textbf{Privacy exposure:} Continuous desktop sensing and search logging create sensitive traces unless minimized and gated by design~\cite{weiser1996calm}.
+\end{enumerate}
+
+To address these challenges, we built \textbf{Aura UI}, an ambient desktop and generative search system built around a single architectural invariant: \emph{adapt the form, not the facts}. Aura UI separates search generation into a state-blind factual synthesis pass (Stage~A) and a policy-constrained interface composition pass (Stage~B), guarded by a deterministic grounding validator and a silent-by-default mixed-initiative anticipation loop. Users retain explicit agency through copilot-style re-layout proposals (accept, dismiss, undo), a visible \emph{Standard View} escape, and an on-demand Explainable AI (XAI) inspector.
+
+This paper draft summarizes our working system, our technical and pipeline evaluations conducted prior to human-subjects deployment, and our study design for a controlled evaluation. Specifically, we contribute:
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{System architecture:} A two-stage ``facts, then form'' GenUI search pipeline coupled with a 3\,Hz peripheral behavioral telemetry daemon, 2\,Hz rule-based state fusion with dwell/cooldown hysteresis, and a WCAG-verified multi-theme React shell (\S\ref{sec:system}).
+    \item \textbf{Verifiable grounding and mixed-initiative safeguards:} A lexical/numeric/identifier validator enforcing $\text{claims}_{\text{shown}} \subseteq \text{Stage~A}$ and a silent-by-default anticipation policy that logs counterfactual interventions in control sessions (\S\ref{sec:pipeline}, \S\ref{sec:anticipation}).
+    \item \textbf{Technical evaluation:} Empirical pipeline results across $36$ LLM-composed specifications demonstrating that Stage~B LLMs frequently introduce ungrounded phrases ($38.9\%$ of specs before repair) which the validator eliminates ($100\%$ post-validation truth invariance), alongside synthetic instrument characterization of the underlying stress scoring engine (\S\ref{sec:tech_eval}).
+    \item \textbf{Controlled evaluation plan:} A counterbalanced within-subjects experimental protocol ($N=36$) comparing state-aware adaptation against prompt-only GenUI and a yoked-adaptation control under calm and time-pressure conditions (\S\ref{sec:study_plan}).
+\end{itemize}
+
+\section{Related Work}
+
+\subsection{Generative and Adaptive User Interfaces}
+Early adaptive UI work formalized interface generation as constrained optimization over user abilities and device properties (e.g., SUPPLE~\cite{gajos2006adaptive,gajos2008ability}) and demonstrated the trade-offs between system-driven adaptation and user-controlled adaptability~\cite{findlater2004menus,lavie2010adaptive}. Recently, LLMs have enabled open-ended GenUI: dynamically synthesizing interactive widgets and views for arbitrary queries~\cite{chen2025generative,leviathan2026genui} or visualization tasks~\cite{vaithilingam2024dynavis}. Peng et al.~\cite{peng2026personalization} showed that users exhibit low agreement on preferred GenUI density and structure ($\alpha = 0.25$) and proposed adaptive pairwise onboarding to learn stable preferences. Aura UI complements preference-based personalization by adapting to \emph{intra-individual, moment-to-moment} interaction state without requiring explicit preference calibration.
+
+\subsection{Affective Sensing and Mixed-Initiative Control}
+Prior work has inferred desktop strain and emotional valence from keystroke flight and dwell timing~\cite{vizer2009stress,epp2011keystroke,hernandez2014pressure} and mouse kinematics~\cite{sun2014moustress}, demonstrating feasibility alongside substantial inter-individual variability. Because facial-expression emotion inference remains contested~\cite{barrett2019emotional} and passive sensors are inherently imperfect~\cite{kocielnik2019imperfect}, Horvitz's mixed-initiative principles~\cite{horvitz1999mixed} and human-AI guidelines~\cite{amershi2019guidelines} emphasize deferring action under uncertainty, preserving manual override, and exposing rationale. Calm-technology notification gating~\cite{weiser1996calm,iqbal2008notification} likewise motivates holding non-urgent interruptions during high-load episodes rather than adding modal alerts.
+
+\subsection{Information Search Under Pressure and Grounding}
+In interactive information retrieval, Arapakis et al.~\cite{arapakis2008affective} explored affect as implicit relevance feedback, while Crescenzi et al.~\cite{crescenzi2015time} established that time pressure and latency alter query reformulation, reading depth, and perceived difficulty. Meanwhile, generative search engines face persistent citation and verifiability failures~\cite{liu2023verifiability,gao2023citations,ji2023hallucination}. Aura UI addresses both gaps simultaneously: it adapts search presentation to behavioral indicators of pressure and disorientation while isolating retrieval synthesis from user-state conditioning so factual grounding cannot be compromised by UI adaptation.
+
+\section{The Aura UI System}
+\label{sec:system}
+
+Aura UI runs as a single local application (\texttt{python run.py} or packaged executable) combining a headless desktop telemetry daemon, an embedded FastAPI/uvicorn server bound to \texttt{127.0.0.1} with a per-launch authentication token, a system tray ring indicator, and a React/TypeScript shell (\texttt{search\_ui}) hosted in PyWebView (summoned via tray or \texttt{Ctrl+Shift+Space}). Figure~\ref{fig:arch} illustrates the end-to-end architecture.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig_architecture.pdf}
+  \Description{Architecture diagram showing Stage A state-blind retrieval, synthesis, and cache separated by a dashed line from Stage B peripheral telemetry, state fusion, policy guardrails, Stage B composer, grounding validator, React GenUI shell, silent-by-default anticipation loop, and hash-chained research collector.}
+  \caption{Aura UI system architecture. Stage~A (top) retrieves sources and synthesizes canonical claims in a state-blind pass cached by query and source URLs. Stage~B (bottom) fuses 3\,Hz desktop telemetry, search-box typing dynamics, and interaction friction into five interaction states, selects deterministic policy guardrails, composes widgets from Stage~A claims, and validates grounding before rendering. A silent-by-default anticipation loop monitors post-render struggle and offers reversible re-layouts.}
+  \label{fig:arch}
+\end{figure*}
+
+\subsection{Privacy-First Telemetry and Personal Baseline}
+A background listener (\texttt{TelemetryDaemon}) polls keyboard and mouse activity at $3\,\text{Hz}$, extracting nine numeric summary features over $5\,\text{s}$ rolling windows: keystroke rate ($\text{keys/s}$), weighted backspace error rate, mean and standard deviation of key dwell and flight times, flight sample count, DPI-normalized mouse travel distance (divided by screen diagonal in pixels), and click count. Typed characters, key codes, passwords, and window titles are never stored. A $30\,\text{s}$ interactive rhythm-calibration wizard captures each user's baseline flight-time coefficient of variation ($\text{CoV} = \sigma_{\text{flight}} / \mu_{\text{flight}}$), baseline error rate, baseline typing speed, and baseline dwell duration.
+
+\texttt{StressEngine} computes an exponentially smoothed strain score $s \in [0, 100]$ ($\alpha = 0.18$) combining baseline-adjusted flight CoV (weight $0.65$), baseline-adjusted error rate (weight $0.35$), calibrated dwell penalty, and DPI-normalized mouse agitation, with proportional-plus-linear idle decay and tier hysteresis (entering \emph{Mild} at $\ge 30$, exiting $< 26$; entering \emph{Elevated} at $\ge 60$, exiting $< 52$). In addition, a browser-side hook (\texttt{useTypingDynamics}) captures timing-only keystroke dynamics inside the search input box at $1\,\text{Hz}$ without recording characters, and an interaction tracker logs rage clicks, hesitations, backtracks, and consecutive query reformulations (token Jaccard similarity $\ge 0.30$ within $180\,\text{s}$). An optional local ONNX webcam affect sensor is disabled by default and requires explicit opt-in.
+
+\subsection{State Fusion, Hysteresis, and Explainability}
+At $2\,\text{Hz}$, \texttt{StateHub} fuses desktop stress (weight $1.0$), fresh search-box typing stress ($<10\,\text{s}$ old, weight $0.6$), recent interaction friction ($60\,\text{s}$ window), and optional camera valence/arousal ($<2\,\text{s}$ old) via a priority-ordered deterministic rule list:
+\begin{center}
+\small \texttt{overwhelmed} $>$ \texttt{disoriented} $>$ \texttt{fatigued} $>$ \texttt{energized} $>$ \texttt{focused}.
+\end{center}
+Table~\ref{tab:policies} summarizes the trigger criteria and corresponding presentation policies. To prevent layout flicker, \texttt{StateTracker} enforces a $3.0\,\text{s}$ dwell requirement and $5.0\,\text{s}$ commit cooldown before a candidate state becomes committed. An XAI module (\texttt{xai.py}) reconstructs the exact priority clauses, live threshold values, and per-state closeness scores directly from the inputs passed to \texttt{fuse()}, ensuring explanations cannot drift from system decisions.
+
+\begin{table*}[t]
+  \centering
+  \caption{Deterministic state-to-policy mapping in Aura UI. Policies constrain Stage~B widget selection, content budgets, layout topology, and CSS visual tokens while leaving Stage~A facts untouched. User-facing labels avoid diagnostic terms.}
+  \label{tab:policies}
+  \small
+  \begin{tabularx}{\textwidth}{@{}p{2.2cm}p{3.9cm}ccc>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{State (UI Mode)} & \textbf{Trigger Rule Summary} & \textbf{Words} & \textbf{Max Opt.} & \textbf{Facts} & \textbf{Topology / Scale} & \textbf{Required \& Signature Widgets} \\
+    \midrule
+    \texttt{neutral} (Standard) & Control condition or user escape & 120 & 5 & 8 & \texttt{stack} ($1.00\times$) & \texttt{AnswerCard}, \texttt{SourceList}, facts/steps \\
+    \texttt{focused} (Focused) & Default calm/moderate state; low friction & 140 & 6 & 10 & \texttt{split} ($1.00\times$) & \texttt{AnswerCard}, \texttt{KeyFactsList}, \texttt{SourceList} (side) \\
+    \texttt{overwhelmed} (Simple) & Stress $\ge 60$; or $\ge 45$ + friction $\ge 2$; or Focus blocking & 45 & 1 & 3 & \texttt{stepper} ($1.26\times$) & \texttt{AnswerCard}, \texttt{GuidedSteps}, \texttt{BreathingNudge} \\
+    \texttt{fatigued} (Easy-Read) & Stress $<45$ + slow/heavy typing (calibrated KPS/dwell) & 80 & 3 & 4 & \texttt{stack} ($1.23\times$) & \texttt{AnswerCard}, \texttt{ReadAloud}, \texttt{KeyFactsList} \\
+    \texttt{energized} (Explore) & Stress $<30$ + fast accurate typing ($\text{err}<0.08$) & 120 & 8 & 10 & \texttt{split} ($1.04\times$) & \texttt{ComparisonTable}, \texttt{FacetChips}, sandboxed HTML \\
+    \texttt{disoriented} (Guided) & $\ge 2$ reformulations (3\,min) or $\ge 2$ hesitations & 90 & 3 & 5 & \texttt{stack} ($1.10\times$) & \texttt{QueryTrail}, \texttt{ClarifierChips}, \texttt{GuidedSteps} \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\subsection{Evidence-Backed Visual and Interaction Design}
+\label{sec:evidence}
+Every typographic, chromatic, target-size, density, and calming parameter in Aura UI was audited against human factors, visual ergonomics, and affective-design literature prior to user trials (Table~\ref{tab:evidence}). This audit uncovered five parameter mismatches relative to published evidence, which we corrected directly in the application: switching the default theme polarity from dark to light (\emph{Warm Paper})~\cite{piepenbrock2014polarity}, raising the base font size from $14\,\text{px}$ to $16\,\text{px}$ while tightening maximum line height from $1.82$ to $1.65$~\cite{rello2016makeitbig,w3c2023wcag22}, increasing the \texttt{fatigued} pointer-target scale from $1.16\times$ to $1.23\times$ ($44.3\,\text{px} \ge 44\,\text{px}$)~\cite{w3c2023wcag22}, shifting \texttt{fatigued} from warm amber to crisp cool cyan to support daytime alertness~\cite{chellappa2011light}, and shifting \texttt{energized} from violet to saturated azure blue to support approach motivation and valence~\cite{valdez1994color,mehta2009blue,wilms2018color}. An interactive-border token (\texttt{slate/disoriented}) was also adjusted from \texttt{\#61849e} to \texttt{\#688ea8} so all $30$ theme $\times$ mood palettes pass WCAG~2.1 AA/AAA contrast requirements with zero failures.
+
+\begin{table*}[t]
+  \centering
+  \caption{Empirical design matrix grounding Aura UI visual tokens, cognitive caps, and self-regulation controls.}
+  \label{tab:evidence}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabularx}{\textwidth}{@{}p{2.9cm}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}X c@{}}
+    \toprule
+    \textbf{Design Parameter} & \textbf{Implemented Value} & \textbf{Empirical / Standards Grounding} & \textbf{Status} \\
+    \midrule
+    Default polarity & \texttt{light} (Warm Paper; dark/slate/sepia/AAA optional) & Positive polarity sharpens acuity, reading speed, and proofreading via pupil constriction~\cite{piepenbrock2014polarity} & Revised \\
+    Base font \& scaling & $16\,\text{px}$ base; $1.10\text{--}1.20\times$ scale; line height $1.55\text{--}1.65$ & $18\,\text{pt}+$ aids comprehension; excessive $1.8$ line spacing harms reading~\cite{rello2016makeitbig}; $\ge 1.5$ floor~\cite{w3c2023wcag22} & Revised \\
+    Pointer targets & $\ge 24\,\text{px}$ cite chips; $\ge 44\,\text{px}$ via $1.26\times$/$1.23\times$ strain scales & WCAG~2.2 SC~2.5.8 AA ($24\,\text{px}$) and SC~2.5.5 AAA ($44\,\text{px}$) hit-target floors~\cite{w3c2023wcag22} & Revised \\
+    \texttt{overwhelmed} / \texttt{focused} & Desaturated teal-green (\texttt{\#256654}); cobalt/sky blues & Green maximizes calm without threat; blue supports focus and low arousal~\cite{kaya2004color,valdez1994color,wilms2018color,mehta2009blue} & Verified \\
+    \texttt{fatigued} palette & Crisp cool cyan (\texttt{\#0e6b82} light / \texttt{\#5cd6e6} dark) & Short-wavelength blue-enriched light supports daytime alertness over warm amber~\cite{chellappa2011light} & Revised \\
+    \texttt{energized} palette & Saturated azure blue (\texttt{\#0369a1} light / \texttt{\#4db8ff} dark) & High-saturation blue pairs peak valence with approach motivation vs.\ low-arousal violet~\cite{valdez1994color,mehta2009blue,wilms2018color} & Revised \\
+    Option/fact caps \& chrome & $1\text{--}8$ options, $3\text{--}10$ facts, \texttt{stepper} + $0.62$ chrome opacity & ${\sim}4$-chunk WM limit~\cite{cowan2001magical}, choice overload~\cite{chernev2015choice}, visual complexity \& strain~\cite{tuch2009complexity,sweller1988cognitive} & Verified \\
+    Breathing \& audio & $1.5\,\text{s}+0.5\,\text{s}$ inhale / $6.0\,\text{s}$ exhale; sound off by default & Cyclic sighing outperforms meditation on arousal/affect~\cite{balban2023breathing}; audio kept strictly opt-in & Verified \\
+    \bottomrule
+  \end{tabularx}
+\end{table*}
+
+\section{``Facts, Then Form'' Pipeline and Mixed-Initiative Loop}
+\label{sec:pipeline}
+
+\subsection{Two-Stage Synthesis and Grounding Validator}
+To guarantee that user state never alters factual truth, search execution is strictly split:
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{Retrieval and Stage~A (State-Blind Facts):} A provider chain retrieves sources from recorded study fixtures (\texttt{FixtureProvider}, ensuring identical evidence across participants regardless of query phrasing), Tavily, or Wikipedia. Stage~A extracts a canonical JSON representation comprising a TL;DR, source-cited atomic claims ($\{c_1, \dots, c_k\}$ with importance $1\text{--}3$), key entities, comparison axes, and ordered steps, falling back to an extractive ranker offline. Stage~A receives \emph{zero} user-state inputs and is cached by normalized query and source URLs.
+    \item \textbf{Stage~B (State-Conditioned Composition):} Conditioned on the active policy guardrails, Stage~A output, compact session history (at most the last $M=10$ query groups), and a short state summary (omitted in the \texttt{neutral} prompt-only policy), the composer emits a layout spec over $13$ predefined widgets plus an optional sandboxed custom HTML slot (permitted only in \texttt{energized}). A deterministic template composer provides instant fallback and fills any omitted required widgets.
+    \item \textbf{Grounding Validator:} \texttt{validate\_spec()} strips disallowed or unknown widget types, drops unreferenced claim or source identifiers, enforces policy word and option caps by truncation, sanitizes HTML (blocking external network tags; client-side rendered in \texttt{<iframe sandbox="allow-scripts">} with strict CSP), and checks lexical grounding for every free-text field (all numeric tokens must appear in Stage~A, and novel stemmed content words cannot exceed $25\%$). Any ungrounded text is replaced verbatim with Stage~A wording, and the count of pre-repair failures is logged as \texttt{ungrounded\_before\_fix}.
+\end{enumerate}
+
+\subsection{Silent-by-Default Anticipation Loop}
+\label{sec:anticipation}
+Because uninvited layout shifts disrupt reading, \texttt{Anticipator} outputs \texttt{silent} by default and acts in three modes: (i)~\emph{reactive} at initial query submit via Server-Sent Events (streaming Stage~A TL;DR early while Stage~B composes); (ii)~\emph{proactive-deferred} after a $2.0\,\text{s}$ read grace period, surfacing a non-modal copilot proposal bar only if committed state diverges from the rendered policy for $4.0\,\text{s}$ or post-render struggle reaches threshold ($2 \times \text{reformulation} + \text{backtracks} + \text{rage\_clicks} + \text{hesitations} \ge 2$); and (iii)~\emph{continuous}, permitting subsequent Stage~B-only re-renders ($0\text{--}3\,\text{s}$, no re-retrieval) spaced at least $45\,\text{s}$ apart after an accepted change. Dismissing a proposal suppresses all offers for $18\,\text{s}$ and permanently suppresses that target layout for the active search; undoing or manually selecting \emph{Standard View} halts proactive offers. In the prompt-only control condition, the decision loop still executes silently and logs \texttt{counterfactual} events so missed-help rates can be compared across conditions.
+
+\subsection{Research Rigor, Accessibility, and Privacy}
+The frontend supports five WCAG-verified color themes (four AA $\ge 4.5{:}1$ themes plus High Contrast AAA $\ge 7{:}1$) and honors reduced-motion preferences (\texttt{prefers-\allowbreak{}reduced-\allowbreak{}motion}). Research logging (\texttt{backend/research.py}) enforces Consent~v4 gating, salted SHA-256 participant pseudonymization, strict field whitelisting, optional query hashing, SHA-256 hash chaining across every JSONL record, two-step withdrawal erasure, and one-click export of six de-identified CSV tables (\texttt{sessions}, \texttt{ticks}, \texttt{searches}, \texttt{search\_events}, \texttt{tasks}, \texttt{surveys}).
+
+\section{Technical Evaluation (Pre-Study)}
+\label{sec:tech_eval}
+
+All results reported in this section come from automated system benchmarks and synthetic telemetry replays; \textbf{no human participants have been run yet}.
+
+\subsection{Code Verification and Instrument Characterization}
+The automated unit and API test suite passes all $161$ tests across telemetry parity, stress-engine hysteresis, state fusion, validator grounding, anticipation suppression/counterfactual logging, pre-trial study controls, and hash-chained research exports. An automated WCAG~2.1 contrast audit across all $30$ theme $\times$ mood blocks ($\times 3$ surface tokens: text, muted text, and interactive borders) confirmed $0$ contrast failures.
+
+In an earlier synthetic instrument characterization (Phase~2), the unmodified production \texttt{StressEngine} was evaluated across $20$ balanced $20\,\text{s}$ blocks ($400\,\text{s}$, $1{,}200$ ticks at $3.0\,\text{Hz}$, $\pm 8\%$ uniform feature jitter) spanning four controlled input regimes (\texttt{REST}, \texttt{CALM}, \texttt{MILD}, \texttt{ELEV}). Mean scores separated cleanly ($4.8$, $18.4$, $44.5$, and $93.6$), achieving $93.3\%$ three-tier agreement ($1{,}120/1{,}200$) and $\text{AUC}=0.994$ ($95.0\%$ Elevated TPR at $1.2\%$ FPR for the deployed $\ge 60$ rule), with $1.00\,\text{s}$ mean detection latency and $2.00\,\text{s}$ recovery to Calm after tuning the proportional-plus-linear idle release (down from $15.33\,\text{s}$). Hash-chain integrity passed $1{,}202/1{,}202$ records, and a data-minimization probe confirmed typed characters and window titles were dropped before disk. Crucially, because the synthetic input regimes were constructed around the features scored by the engine, these metrics characterize \emph{responsiveness, hysteresis stability, and logging integrity}---not validity against felt human stress.
+
+\subsection{Offline ``Facts, Then Form'' Pipeline Benchmark}
+To quantify grounding safety, structural differentiation, and latency before human deployment, we evaluated Stage~A and Stage~B across all $3$ currently recorded study tasks (\emph{explain} caffeine and sleep, \emph{how-to} home composting, \emph{compare} SSD vs.\ HDD) crossed with all $6$ policies under two modes: (1)~deterministic templates ($18$ specs) and (2)~pinned LLM composition via OpenRouter (\texttt{openai/gpt-4.1-nano}, $2$ full runs $\times 3$ tasks $\times 6$ policies $=36$ specs).
+
+\begin{table}[t]
+  \centering
+  \caption{Offline evaluation across 3 recorded tasks $\times$ 6 policies ($2$ LLM runs = $36$ specs with \texttt{openai/gpt-4.1-nano}; $18$ deterministic template specs).}
+  \label{tab:offline_eval}
+  \footnotesize
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    \textbf{Policy} & \textbf{Repairs} & \textbf{Words} & \textbf{Div.\ (LLM / Tpl)} & \textbf{Stage B $p_{50}$ (ms)} \\
+    \midrule
+    \texttt{neutral}     & 9  & 126.3 & 0.000 / 0.000 & 2939.0 \\
+    \texttt{focused}     & 2  & 126.0 & 0.150 / 0.000 & 3116.5 \\
+    \texttt{overwhelmed} & 6  & 103.2 & 0.417 / 0.600 & 3224.5 \\
+    \texttt{fatigued}    & 0  & 106.7 & 0.383 / 0.250 & 2367.0 \\
+    \texttt{energized}   & 22 & 129.8 & 0.387 / 0.250 & 3606.0 \\
+    \texttt{disoriented} & 3  & 130.2 & 0.414 / 0.250 & 3382.5 \\
+    \midrule
+    \textbf{Overall}     & \textbf{42 (14/36)} & \textbf{120.4} & \textbf{---} & \textbf{3214.5} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig_eval.pdf}
+  \Description{Two-panel bar chart comparing policies. Panel A shows mean rendered words and claims per policy, with lower density for overwhelmed and fatigued. Panel B shows widget-set Jaccard distance relative to the neutral baseline across focused, overwhelmed, fatigued, energized, and disoriented policies for both template fallback and pinned LLM composition.}
+  \caption{Offline pipeline evaluation across policies ($n=6$ LLM specs per policy). (A)~Rendered word and claim counts drop under \texttt{overwhelmed} and \texttt{fatigued} guardrails. (B)~Widget-set Jaccard distance confirms structural divergence from the \texttt{neutral} baseline.}
+  \label{fig:eval}
+\end{figure}
+
+Table~\ref{tab:offline_eval} and Figure~\ref{fig:eval} highlight three findings:
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{Post-validation truth invariance is $100\%$, and the validator is essential:} Without validation, $14$ of $36$ LLM-composed UIs ($38.9\%$) introduced ungrounded wording or numbers ($42$ repairs total). Drift concentrated in \texttt{energized} ($22$ repairs), where richer comparative widgets tempted the LLM to invent table cells or unsupported details. The validator intercepted all $42$ drifts, achieving $100\%$ Stage~A claim invariance in both LLM ($36/36$) and template ($18/18$) runs.
+    \item \textbf{Policies produce genuine structural divergence:} Relative to \texttt{neutral}, LLM widget sets diverged by a Jaccard distance of $0.417$ for \texttt{overwhelmed}, $0.414$ for \texttt{disoriented}, $0.387$ for \texttt{energized}, and $0.383$ for \texttt{fatigued}, while \texttt{focused} shifted topology from \texttt{stack} to \texttt{split} ($0.150$ widget divergence).
+    \item \textbf{Latency supports re-layout without re-retrieval:} Median Stage~A synthesis took $2{,}940\,\text{ms}$, and Stage~B LLM composition took $3{,}214.5\,\text{ms}$ ($p_{90}=3{,}879\,\text{ms}$), with template fallback taking $0.5\,\text{ms}$ ($p_{90}=1\,\text{ms}$). Stage~A caching avoids re-running retrieval or factual synthesis on re-layouts.
+\end{enumerate}
+
+\section{Planned Human Evaluation and Remaining Gaps}
+\label{sec:study_plan}
+
+\subsection{Pre-Study Audit and Completed Engineering Fixes}
+An internal audit identified four methodological threats prior to human-subjects recruitment, all of which are now implemented and verified in the test suite:
+\begin{itemize}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{Condition decoupling:} Ambient desktop interventions (dimming, warmth, DND, desktop nudges) are now controlled via an independent \texttt{ambient\_enabled} toggle (\emph{Isolate Search Study}) and logged in session metadata, isolating search layout adaptation across study arms.
+    \item \textbf{Yoked-adaptation control (C3):} A third condition (\textbf{C3: Yoked}) replays the policy layout sequence of a prior state-aware participant session via \texttt{/api/app/study/yoked} with matched adaptation frequency and zero coupling to the current user's state.
+    \item \textbf{Frozen evidence and expanded task bank:} Study fixtures now embed frozen state-blind Stage~A claims inside each fixture, Stage~B pins \texttt{openai/gpt-4.1-nano} at temperature $0.0$ during recordings, and \texttt{search\_fixtures/} is expanded from $3$ to $12$ calibrated tasks ($4$ sets $\times 3$ task types: explain, compare, how-to) with 3-point answer keys.
+    \item \textbf{Standardized instruments and pressure enforcement:} Post-task surveys now capture the full $6$-subscale Raw NASA-TLX ($0\text{--}100$)~\cite{hart1988tlx}, SUS~\cite{brooke1996sus}, SAM~\cite{bradley1994sam}, control/trust ratings, and required written answers; time-pressure blocks run a $2$-minute countdown timer with timeout logging (\texttt{timed\_out}); and the \emph{Standard View} escape remains visible during blinded recordings under a neutral label.
+\end{itemize}
+Remaining prerequisites before participant recruitment are institutional ethics (IRB) approval and public pre-registration.
+
+\subsection{Two-Phase Experimental Plan}
+Subject to institutional ethics approval and pre-registration, we will run two studies:
+\begin{enumerate}[leftmargin=1.4em, itemsep=2pt]
+    \item \textbf{Study~0 (Pilot, $N=8\text{--}12$, target Jan 2027):} A simplified within-subjects feasibility trial comparing prompt-only (\textbf{C1}) vs.\ state-aware (\textbf{C2}) search under a $2$-minute timer ($2$ tasks/condition; ${\sim}20\,\text{min}$/participant) to verify pressure manipulation checks, measure adaptation dosage (share of searches receiving non-neutral policies), and calibrate power estimates.
+    \item \textbf{Study~1 (Controlled $3\times 2$ Evaluation, $N=36$):} A counterbalanced within-subjects study crossing interface (\textbf{C1} prompt-only, \textbf{C2} state-aware, \textbf{C3} yoked) $\times$ pressure (calm vs.\ $2$-minute enforced timer), with $1$ task per cell ($6$ tasks/participant drawn from the $12$-task bank via balanced $6$-task forms; ${\sim}35\,\text{min}$/participant, $216$ trials total) and SUS collected once per interface arm. Primary hypotheses test whether \textbf{C2} improves accuracy-per-minute and lowers Raw-TLX under pressure relative to both \textbf{C1} and \textbf{C3}, maintains non-inferiority in calm blocks (pre-specified margins: SUS $-5$ points, time $+15\%$ via TOST~\cite{lakens2017equivalence}), and preserves perceived control. Secondary analyses examine sensor--SAM repeated-measures correlation (\texttt{rmcorr}~\cite{bakdash2017rmcorr}), offline signal ablations, counterfactual missed-help rates, and reflexive thematic analysis~\cite{braun2006thematic} of post-study interviews.
+\end{enumerate}
+
+\section{Limitations and Conclusion}
+Aura UI currently has four explicit limitations: (1)~no human participant data has been collected yet; (2)~the five-state fusion rules rely on heuristic thresholds whose psychological construct validity must be tested against self-report and behavioral outcomes; (3)~desktop OS comfort controls target Windows 10/11; and (4)~Stage~B composition latency ($\approx 3.2\,\text{s}$) leaves room for streaming widget updates. Nevertheless, our running prototype and offline benchmark demonstrate that separating state-blind factual synthesis from state-conditioned UI composition—backed by deterministic lexical/numeric validation and silent-by-default mixed-initiative proposals—provides a verifiable foundation for evaluating adaptive generative search.
+
+\begin{acks}
+We thank our HCI course instructors and peers at the Institute of Business Administration (IBA) for feedback on early prototypes. Note to reviewer/advisor: preprint citations marked \emph{VERIFY} in \texttt{references.bib} should be cross-checked against final publisher records prior to camera-ready submission.
+\end{acks}
+
+\balance
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}

@@ -14,7 +14,7 @@ queries (the typing signal).
 import threading
 import time
 
-from backend.study_metrics import compute_iso_metrics, compute_sus
+from backend.study_metrics import compute_iso_metrics, compute_raw_tlx, compute_sus
 
 SUS_LEN = 10
 
@@ -23,7 +23,7 @@ class ResearchBridge:
     def __init__(self, get_collector=None):
         self._get = get_collector or (lambda: None)
         self._lock = threading.Lock()
-        self.task = None          # {'id', 'task', 'started', 'searches', 'clicks', 'rage'}
+        self.task = None          # {'id', 'task', 'started', 'searches', 'rage', ...}
 
     # -------------------------------------------------------------- state --
     def collector(self):
@@ -42,16 +42,29 @@ class ResearchBridge:
         return {'recording': self.recording, 'task': t}
 
     # --------------------------------------------------------------- tasks --
-    def start_task(self, task_id, task_text):
+    def start_task(self, task_id, task_text, pressure=None, block_id=None, task_set=None, time_limit_s=None):
         with self._lock:
             if self.task:
                 self._end_locked('abandon')
             self.task = {'id': task_id, 'task': task_text, 'started': time.time(),
-                         'searches': 0, 'rage': 0}
+                         'searches': 0, 'rage': 0, 'pressure': pressure,
+                         'block_id': block_id, 'task_set': task_set,
+                         'time_limit_s': time_limit_s, 'timed_out': False}
         c = self.collector()
         if c:
-            c.log_task('start', task_id, task_text)
+            c.log_task('start', task_id, task_text, pressure=pressure, block_id=block_id, task_set=task_set)
         return self.status()
+
+    def mark_timeout(self):
+        with self._lock:
+            if not self.task or self.task.get('timed_out'):
+                return False
+            self.task['timed_out'] = True
+            tid = self.task['id']
+        c = self.collector()
+        if c:
+            c.log_search_event('task_timeout', target=tid)
+        return True
 
     def end_task(self):
         with self._lock:
@@ -65,7 +78,9 @@ class ResearchBridge:
         duration = round(time.time() - t['started'], 1)
         c = self.collector()
         if c:
-            c.log_task(event, t['id'], t['task'], duration_s=duration, searches=t['searches'])
+            c.log_task(event, t['id'], t['task'], duration_s=duration, searches=t['searches'],
+                       pressure=t.get('pressure'), block_id=t.get('block_id'),
+                       task_set=t.get('task_set'), timed_out=bool(t.get('timed_out')))
         return dict(t, duration_s=duration)
 
     def active_task_id(self):
@@ -130,13 +145,17 @@ class ResearchBridge:
             if len(items) != SUS_LEN:
                 raise ValueError('SUS needs 10 answers')
             scores['sus'] = compute_sus(items)
-        elif kind == 'task' and task_stats:
-            eff, effect = compute_iso_metrics(
-                completed=bool(answers.get('completed')),
-                task_accuracy=float(answers.get('success', 3) - 1) * 25.0,     # 1..5 -> 0..100
-                error_count=0, time_sec=task_stats.get('duration_s', 0),
-                clicks=max(1, task_stats.get('searches', 1)), rage_clicks=task_stats.get('rage', 0))
-            scores.update(efficiency=eff, effectiveness=effect)
+        elif kind == 'task':
+            raw_tlx = compute_raw_tlx(answers)
+            if raw_tlx is not None:
+                scores['raw_tlx'] = raw_tlx
+            if task_stats:
+                eff, effect = compute_iso_metrics(
+                    completed=bool(answers.get('completed')),
+                    task_accuracy=float(answers.get('success', 3) - 1) * 25.0,     # 1..5 -> 0..100
+                    error_count=0, time_sec=task_stats.get('duration_s', 0),
+                    clicks=max(1, task_stats.get('searches', 1)), rage_clicks=task_stats.get('rage', 0))
+                scores.update(efficiency=eff, effectiveness=effect)
         c = self.collector()
         if c:
             c.log_survey(kind, task_id, answers, scores, answer_text)

@@ -246,7 +246,13 @@ export interface AppStatus {
     consent_text: string;
   };
   study: {
-    condition: 'intervention' | 'control';
+    condition: 'intervention' | 'control' | 'yoked';
+    ambient_enabled?: boolean;
+    pressure?: 'calm' | 'pressure';
+    block_id?: string;
+    task_set?: string;
+    order_row?: string;
+    pinned_model?: string;
     blinded: boolean;
     lab_unlocked: boolean;
   };
@@ -369,6 +375,8 @@ export interface FixtureInfo {
   id: string;
   query: string;
   task: string;
+  task_set?: string;
+  type?: string;
   n_sources: number;
 }
 
@@ -378,6 +386,9 @@ export interface StudyTask {
   started: number;
   searches: number;
   elapsed_s?: number;
+  time_limit_s?: number | null;
+  timed_out?: boolean;
+  pressure?: string;
 }
 
 export interface StudyStatus {
@@ -385,6 +396,11 @@ export interface StudyStatus {
   task: StudyTask | null;
   tasks: FixtureInfo[];
   sus_items: string[];
+  pressure?: 'calm' | 'pressure';
+  block_id?: string;
+  task_set?: string;
+  time_limit_s?: number | null;
+  yoked?: { schedule: string[]; index: number; source: string };
 }
 
 export type ConnectionStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';

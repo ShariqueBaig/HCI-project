@@ -1,0 +1,157 @@
+{
+  "id": "heat-pump-vs-gas-furnace",
+  "task_set": "S2",
+  "type": "compare",
+  "query": "heat pump vs gas furnace home heating",
+  "task": "Compare: decide between a heat pump and a gas furnace for home heating",
+  "answer_key": [
+    "Heat pumps move existing heat using electricity and also provide cooling; very efficient in mild/moderate climates.",
+    "Gas furnaces burn fuel to generate heat and maintain strong output in extreme sub-zero cold.",
+    "Compare climate, energy costs, upfront installation, and emissions."
+  ],
+  "recorded_at": "2026-11-30",
+  "recorded_provider": "tavily",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "Heat Pump vs. Gas Furnace: Which Is Right for Your Home?",
+      "url": "https://fayetteheating.com/blog/heat-pump-vs-gas-furnace",
+      "snippet": "Climate Suitability Heat pumps are best suited for climates with mild winters, and natural gas furnaces are best suited for colder climates with harsh winters. Gas furnaces have stronger heating capabilities and can burn more fuel when necessary, while heat pumps can struggle when temperatures hover around zero. An alternative is the dual-fuel system. This system combines a heat pump and gas ...",
+      "content": "Climate Suitability Heat pumps are best suited for climates with mild winters, and natural gas furnaces are best suited for colder climates with harsh winters. Gas furnaces have stronger heating capabilities and can burn more fuel when necessary, while heat pumps can struggle when temperatures hover around zero. An alternative is the dual-fuel system. This system combines a heat pump and gas furnace to marry heat pump efficiency and furnace heating power for any climate. Environmental Impact Heat pumps are almost always a greener option than gas furnaces. They use electricity instead of gas and can be linked to renewable energy sources. Gas furnaces burn fuel, which creates carbon emissions and impacts air quality.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s2",
+      "title": "Heat Pump vs Gas Furnace: Pros and Cons for Home Heating - Pick Comfort",
+      "url": "https://www.pickcomfort.com?p=23240",
+      "snippet": "Factor Heat Pump Gas Furnace --- Primary Energy Electricity Natural Gas (or propane) Efficiency High (COP/EER values; can exceed 300% efficiency by moving heat) Lower (AFUE typically 80–98%) Operating Cost Lower In Mild Climates; Dependent On Electric Rates Lower In Very Cold Areas With Cheap Gas Carbon Emissions Lower When Grid Is Cleaner Higher Direct Combustion Emissions Comfort Softer, More ...",
+      "content": "Factor Heat Pump Gas Furnace --- Primary Energy Electricity Natural Gas (or propane) Efficiency High (COP/EER values; can exceed 300% efficiency by moving heat) Lower (AFUE typically 80–98%) Operating Cost Lower In Mild Climates; Dependent On Electric Rates Lower In Very Cold Areas With Cheap Gas Carbon Emissions Lower When Grid Is Cleaner Higher Direct Combustion Emissions Comfort Softer, More Consistent Heat Rapid High-Temperature Heat Installation Cost Moderate To High Moderate Lifespan 15–20 Years 15–25 Years Content Navigation . Combustion Emissions And Safety Concerns Gas furnaces emit CO2 and other combustion byproducts. Improperly maintained systems pose risks of carbon monoxide leaks and require venting and safety controls. Limited Cooling Capability Furnaces only heat; a separate air-conditioner is required for cooling, adding installation and maintenance complexity. Potentially Higher Lifetime Emissions Across the lifecycle, furnaces typically produce more greenhouse gases than electric heat pumps when grid electricity is low-carbon. Efficiency Ceiling Even high-AFUE furnaces convert fuel into heat less efficiently than a heat pump’s heat-moving process, limiting potential efficiency gains. Cost Comparison And Lifecycle Economics . Climate Suitability: Where Each System Excels Heat pumps perform best in mild to moderate climates where winter temperatures are rarely extreme. Cold-climate heat pumps and geothermal systems expand suitability to colder areas. Gas furnaces are often preferred in regions with prolonged subfreezing temperatures or where natural gas infrastructure is abundant and affordable. Hybrid (Dual-Fuel) Systems: A Practical Middle Ground Dual-fuel systems pair a heat pump with a gas furnace. The heat pump handles heating during mild conditions, while the furnace kicks in when temperatures drop and the pump’s efficiency falls.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s3",
+      "title": "Heat Pump vs Gas Furnace | Which Heating System Fits Your Home?",
+      "url": "https://onehourcomfort.com/blogs/heat-pump-electric-vs-gas-furnace-which-heating-system-fits-your-home",
+      "snippet": "Heat Pump with Electric Backup Efficiency: Among the most efficient heating technologies available Performance: Delivers two to three times more heat energy than the electricity it consumes Backup heat: Electric strips ensure comfort but consume more energy when active Gas Furnace Efficiency rating: High-efficiency models can reach up to 98 percent AFUE Performance: Provides steady, reliable heat ...",
+      "content": "Heat Pump with Electric Backup Efficiency: Among the most efficient heating technologies available Performance: Delivers two to three times more heat energy than the electricity it consumes Backup heat: Electric strips ensure comfort but consume more energy when active Gas Furnace Efficiency rating: High-efficiency models can reach up to 98 percent AFUE Performance: Provides steady, reliable heat output regardless of how cold it is outside Cold climate strength: Maintains efficiency and comfort even in extreme winters Key takeaway: Heat pumps lead in mild climates with higher efficiency. Gas furnaces hold the advantage in long, cold winters where consistent, powerful heat is needed. Safety Considerations Safety is another factor homeowners must weigh. --- Feature Heat Pump + Electric Backup Gas Furnace Upfront Cost Lower, fewer installation needs Higher, requires gas line and venting Monthly Cost Can rise in colder climates Often lower in high-demand areas Efficiency Excellent in mild climates High, even in extreme cold Heating Strength Moderate, backup needed in cold Strong, fast heat output Safety Risk Low (no combustion) Medium (CO risk if not maintained) Climate Fit Mild to Warm Cold Environmental Impact Cleaner with renewable electricity Fossil fuel emissions Final Thoughts: How to Choose . Gas Furnace Installation: Requires gas hookups, venting, and code compliance, which increases installation complexity Upfront cost: Higher than a heat pump system in most cases Operating cost: Often lower in colder climates where natural gas is affordable and heating demand is high Bottom line: Heat pumps are attractive for lower installation costs and year-round utility. Gas furnaces typically save more over time in colder regions with heavy heating needs. Energy Efficiency and Performance Both options are efficient, but their strengths depend on your climate. Want a deeper look at real-world efficiency? This guide breaks down how heat pumps stack up against furnaces and traditional AC systems. Heat Pump with Electric Backup",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s4",
+      "title": "Heat Pump vs Furnace: Which Is Right for Your Home? | Bryant",
+      "url": "https://www.bryant.com/en/us/products/heat-pumps/heat-pump-vs-furnace",
+      "snippet": "--- Feature Heat Pump Gas Furnace Primary Function Provides both heating and cooling Provides heating only (requires a separate AC for cooling) Onsite Combustion None Yes, for gas or propane models Energy Efficiency High-efficiency models reach up to 98% AFUE but burn natural gas to create heat Best Climate Cold climates with long, harsh winters where gas heating is readily available Greenhouse ...",
+      "content": "--- Feature Heat Pump Gas Furnace Primary Function Provides both heating and cooling Provides heating only (requires a separate AC for cooling) Onsite Combustion None Yes, for gas or propane models Energy Efficiency High-efficiency models reach up to 98% AFUE but burn natural gas to create heat Best Climate Cold climates with long, harsh winters where gas heating is readily available Greenhouse Gas Emissions Produces on-site carbon emissions from burning natural gas or propane Operating Costs Often lower where natural gas prices are low and winters are consistently cold Expected Lifespan 15–20 years Best For Homes with existing gas service or those in regions with extended freezing temperatures --- Factor Heat Pump Gas Furnace Climate Modern cold-climate models can provide heating at low outdoor temperatures. Well suited to homes that rely on natural gas or propane for heating, including areas with extended cold-weather heating demand. Energy Source Uses electricity to transfer heat. Uses natural gas or propane to generate heat through combustion. Heating & Cooling Provides both heating and cooling from one system. Provides heating; a separate air conditioner is typically needed for cooling. Efficiency Bryant heat pumps reach up to 23 SEER2 and 10.5 HSPF2, depending on model. Bryant gas furnaces range from 80% to up to 98.5% AFUE, depending on model. “A furnace uses natural gas or propane to heat your home, whereas a heat pump uses electricity,” Lea said. “Due to a combustion process of a gas furnace, a furnace requires venting to the exterior. A heat pump can do double duty as both a source of heating and cooling, utilizing an outdoor condenser, which is your heat pump, and an indoor evaporator coil and copper tubing line set. Then, inside you have your air handling unit or your furnace as a means of moving air around the home.”",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s5",
+      "title": "Furnace Heat vs Heat Pump Heat: Understanding the Difference - Trane®",
+      "url": "https://www.trane.com/residential/en/resources/blog/furnace-heat-vs-heat-pump-heat",
+      "snippet": "--- Heating Method Gas Furnace Heat Pump Feel Intense and dry heat. Warm, but not as “toasty” as gas heat. Temperature Differential Hot air blows from the registers. Lower temperature and gentler airflow from the registers. Humidity The process of burning fuel in a furnace removes moisture from the air, making it dry. Heat pumps do not remove humidity and can even add some back into the air, ...",
+      "content": "--- Heating Method Gas Furnace Heat Pump Feel Intense and dry heat. Warm, but not as “toasty” as gas heat. Temperature Differential Hot air blows from the registers. Lower temperature and gentler airflow from the registers. Humidity The process of burning fuel in a furnace removes moisture from the air, making it dry. Heat pumps do not remove humidity and can even add some back into the air, contributing to a more comfortable home. Benefits Can heat a home quickly and effectively, especially in very cold climates. Circulates naturally humid air, preventing dryness. More energy-efficient and environmentally friendly as it doesn't burn fuel. Heating Method Gas Furnace Heat Pump Feel Intense and dry heat. Gas Furnace Heat Pump Feel Intense and dry heat. Warm, but not as “toasty” as gas heat. Temperature Differential Hot air blows from the registers. Lower temperature and gentler airflow from the registers. Humidity The process of burning fuel in a furnace removes moisture from the air, making it dry. Heat pumps do not remove humidity and can even add some back into the air, contributing to a more comfortable home. Benefits Can heat a home quickly and effectively, especially in very cold climates. Circulates naturally humid air, preventing dryness. More energy-efficient and environmentally friendly as it doesn't burn fuel.",
+      "published": "",
+      "provider": "tavily"
+    }
+  ],
+  "stageA": {
+    "tldr": "Heat pumps are more efficient and environmentally friendly in mild climates, while gas furnaces provide stronger, more reliable heating in cold climates. The choice depends on climate, energy sources, and environmental considerations.",
+    "tldr_source_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Heat pumps are best suited for climates with mild winters and can be linked to renewable energy sources.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Gas furnaces are more suitable for colder climates with harsh winters due to their stronger heating capabilities.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "Heat pumps use electricity and are almost always greener than gas furnaces, which burn fuel and produce carbon emissions.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c4",
+        "text": "Heat pumps have higher efficiency in mild climates, with efficiencies exceeding 300%, while gas furnaces typically have AFUE ratings of 80–98%.",
+        "source_ids": [
+          "s2"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Gas furnaces provide reliable, high-temperature heat regardless of outdoor temperature, making them suitable for very cold regions.",
+        "source_ids": [
+          "s2"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c6",
+        "text": "Heat pumps can also provide cooling, whereas gas furnaces only heat and require a separate system for cooling.",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c7",
+        "text": "Gas furnaces emit combustion byproducts and pose safety risks if not properly maintained, while heat pumps have low safety risks due to no combustion.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c8",
+        "text": "Installation costs for heat pumps are generally lower, but gas furnaces may have lower operating costs in regions with cheap natural gas.",
+        "source_ids": [
+          "s2",
+          "s4"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "heat pump",
+      "gas furnace",
+      "climate",
+      "efficiency",
+      "environmental impact",
+      "cost"
+    ],
+    "comparison_axes": [
+      "climate suitability",
+      "energy source",
+      "efficiency",
+      "cost",
+      "safety"
+    ],
+    "steps": [],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
+}

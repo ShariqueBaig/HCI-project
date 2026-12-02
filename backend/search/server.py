@@ -198,8 +198,16 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         cache = rec['_specs']
         key = policy.get('cache_key', policy['name'])
         if key not in cache:
+            pinned_model = None
+            temperature = 0.2
+            if controller and research.recording:
+                pm = (controller.settings.get('study_pin_model') or '').strip()
+                if pm:
+                    pinned_model = pm
+                    temperature = 0.0
             spec = composer.compose(rec['query'], rec['stageA'], rec['_sources_full'], policy,
-                                    state_summary, trail=rec['_trail'], history=rec['_history'])
+                                    state_summary, trail=rec['_trail'], history=rec['_history'],
+                                    pinned_model=pinned_model, temperature=temperature)
             spec['claims_shown'] = sorted(referenced_claims(spec))
             cache[key] = spec
         return cache[key]
@@ -328,8 +336,15 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         hub.on_search(rec['search_id'], rec['query'], rec['policy']['name'],
                       [c['type'] for c in spec['components']],
                       ((snap or {}).get('fused') or {}).get('committed_state'), rec['reformulation'])
+        if rec.get('condition') == 'yoked':
+            hub.advance_yoked()
         research.record_search(rec, spec, snap)
         return _public(rec, spec=spec, quiet=quiet, task_id=research.active_task_id())
+
+    def _run_stage_a(query, res, sources):
+        if getattr(res, 'stageA', None):
+            return dict(res.stageA, cached=True, frozen=True)
+        return stage_a.run(query, sources)
 
     @app.post('/api/search')
     def search(body: SearchRequest):
@@ -345,7 +360,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             raise HTTPException(status_code=502, detail='search failed: {}'.format(str(e)[:200]))
         t1 = time.perf_counter()
         sources = [s.to_dict() for s in res.sources]
-        a = stage_a.run(query, sources)
+        a = _run_stage_a(query, res, sources)
         t2 = time.perf_counter()
         rec = _prepare_search_record(query, res, a, live, snap, t0, t1, t2)
         return _finalize_search_record(rec, snap, t0, t1, t2)
@@ -375,7 +390,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             yield emit({'event': 'stage', 'stage': 'synthesizing',
                         'message': 'Extracting cited facts…',
                         'source_count': len(sources), 'provider': res.provider})
-            a = await asyncio.to_thread(stage_a.run, query, sources)
+            a = await asyncio.to_thread(_run_stage_a, query, res, sources)
             t2 = time.perf_counter()
             rec = _prepare_search_record(query, res, a, live, snap, t0, t1, t2)
             yield emit({
@@ -487,8 +502,25 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     def study_status():
         from backend.study_metrics import SUS_ITEMS
         st = research.status()
-        st['tasks'] = [f for f in chain.fixtures.list() if f.get('task')]
+        tasks = [f for f in chain.fixtures.list() if f.get('task')]
+        if controller:
+            ts = (controller.settings.get('study_task_set') or '').strip()
+            if ts:
+                filtered = [f for f in tasks if f.get('task_set') == ts]
+                if filtered:
+                    tasks = filtered
+            st['pressure'] = controller.settings.get('study_pressure', 'calm')
+            st['block_id'] = controller.settings.get('study_block_id', '')
+            st['task_set'] = ts
+            st['time_limit_s'] = 120 if st['pressure'] == 'pressure' else None
+        else:
+            st['pressure'] = 'calm'
+            st['block_id'] = ''
+            st['task_set'] = ''
+            st['time_limit_s'] = None
+        st['tasks'] = tasks
         st['sus_items'] = list(SUS_ITEMS)
+        st['yoked'] = hub.yoked_status()
         return st
 
     @app.post('/api/study/task/start')
@@ -496,7 +528,33 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         fx = chain.fixtures.by_id(body.task_id)
         if not fx or not fx.get('task'):
             raise HTTPException(status_code=404, detail='unknown study task')
-        return research.start_task(fx['id'], fx['task'])
+        pressure = controller.settings.get('study_pressure', 'calm') if controller else 'calm'
+        block_id = controller.settings.get('study_block_id', '') if controller else ''
+        task_set = (controller.settings.get('study_task_set', '') if controller else '') or fx.get('task_set', '')
+        limit = 120 if pressure == 'pressure' else None
+        return research.start_task(fx['id'], fx['task'], pressure=pressure,
+                                   block_id=block_id, task_set=task_set, time_limit_s=limit)
+
+    @app.post('/api/study/task/timeout')
+    def task_timeout():
+        return {'ok': research.mark_timeout()}
+
+    @app.post('/api/app/study/yoked')
+    def app_study_yoked(body: dict):
+        if controller and controller.blinded:
+            raise HTTPException(status_code=403, detail='Yoked schedule is locked during blinded recording.')
+        if 'policies' in body and isinstance(body['policies'], list):
+            return hub.set_yoked_schedule(body['policies'], source=body.get('source', 'custom'))
+        from backend import research as research_mod
+        sessions = research_mod.list_sessions()
+        # Extract policies from latest intervention session if requested
+        for p in reversed(sessions):
+            d = research_mod._read_session_full(p)
+            if (d.get('header') or {}).get('condition') == 'intervention' and d.get('search'):
+                pols = [s.get('policy') for s in d['search'] if s.get('policy')]
+                if pols:
+                    return hub.set_yoked_schedule(pols, source=os.path.basename(p))
+        raise HTTPException(status_code=404, detail='No prior intervention session with searches found.')
 
     @app.post('/api/study/task/end')
     def task_end():

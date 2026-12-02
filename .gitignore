@@ -22,12 +22,15 @@ firebase_config.json
 
 # LaTeX auxiliary files
 *.aux
+*.bbl
+*.blg
 *.log
 *.out
 *.toc
 *.synctex*
 *.fls
 *.fdb_latexmk
+comment.cut
 
 # Python packaging
 *.egg-info/
@@ -38,3 +41,5 @@ build_check/
 even though it lives under a data/ folder.
 !Phase_2_Submission/data/
 !Phase_2_Submission/data/*.csv
+!paper/data/
+!paper/data/*.json

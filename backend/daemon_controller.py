@@ -30,11 +30,17 @@ V2_DEFAULTS = dict(
     DEFAULT_SETTINGS,
     is_calibrated=0,
     participant_code='',
-    study_condition='intervention',  # 'intervention' (Active B) | 'control' (Control A)
+    study_condition='intervention',  # 'intervention' (Active B) | 'control' (Control A) | 'yoked' (C3)
+    ambient_enabled=True,            # set False in Search studies to avoid confounding dimming/DND/nudges
+    study_pressure='calm',           # 'calm' | 'pressure'
+    study_block_id='',
+    study_task_set='',
+    study_order_row='',
+    study_pin_model='openai/gpt-4.1-nano',
     auto_bright=False,
     auto_music=False,
     focus_mode=True,
-    theme='dark',                    # 'dark' | 'light'
+    theme='light',                   # Positive polarity default (Piepenbrock et al. 2013/2014)
     auto_adapt=True,
     view_mode_override='',
     onboarding_complete=False,
@@ -248,8 +254,11 @@ class AuraController:
     def _is_control(self):
         return self.settings['study_condition'] == 'control'
 
+    def _ambient_enabled(self):
+        return (not self._is_control()) and bool(self.settings.get('ambient_enabled', True))
+
     def _blocking(self):
-        return (not self._is_control()) and bool(self.settings['focus_mode']) and self.engine.tier == 2
+        return self._ambient_enabled() and bool(self.settings['focus_mode']) and self.engine.tier == 2
 
     # ------------------------------------------------------------ lifecycle --
 
@@ -332,7 +341,7 @@ class AuraController:
         # Tiered mixed-initiative escalation:
         # 0-15s Elevated = silent peripheral adaptation only.
         # >=15s sustained Elevated (4s in demo/sim) = gentle non-focus-stealing corner nudge.
-        if tier == 2 and not self._is_control():
+        if tier == 2 and self._ambient_enabled():
             if self._elevated_since is None:
                 self._elevated_since = now
             else:
@@ -353,7 +362,7 @@ class AuraController:
             self._elevated_since = None
 
         # Audio volume target
-        if (not self._is_control()) and self.settings['auto_music'] and self._audio_available():
+        if self._ambient_enabled() and self.settings['auto_music'] and self._audio_available():
             vol_keys = ['vol_calm', 'vol_mild', 'vol_elev']
             self._vol_target = self.settings[vol_keys[tier]]
         else:
@@ -431,7 +440,7 @@ class AuraController:
         idle_ticks = 0
         while self._running:
             time.sleep(tick)
-            if self.settings['auto_bright'] and not self._is_control():
+            if self.settings['auto_bright'] and self._ambient_enabled():
                 idle_ticks = 0
                 if self._orig_bright is None:
                     current = float(self.os_ctrl.get_brightness())
@@ -756,7 +765,17 @@ class AuraController:
         self.stats.reset()
         self._pending_finalize = False
         self._pending_summary = None
-        self._collector = research.ResearchCollector(code, tick_hz=1.0 / self.POLL_S, condition=cond)
+        self._collector = research.ResearchCollector(
+            code, tick_hz=1.0 / self.POLL_S, condition=cond,
+            metadata={
+                'ambient_enabled': bool(self.settings.get('ambient_enabled', True)),
+                'pressure': self.settings.get('study_pressure', 'calm'),
+                'block_id': (self.settings.get('study_block_id') or '').strip(),
+                'task_set': (self.settings.get('study_task_set') or '').strip(),
+                'order_row': (self.settings.get('study_order_row') or '').strip(),
+                'pinned_model': (self.settings.get('study_pin_model') or '').strip(),
+            },
+        )
         self._log_start = time.time()
         # Automatically enforce participant blinding when a recording begins
         self.lab_unlocked = False
@@ -971,17 +990,25 @@ class AuraController:
     def update_engine_settings(self, values: dict):
         if self.blinded:
             raise PermissionError('Study condition and engine settings are locked during a blinded recording.')
-        if 'study_condition' in values and values['study_condition'] in ('control', 'intervention'):
+        if 'study_condition' in values and values['study_condition'] in ('control', 'intervention', 'yoked'):
             cond = values['study_condition']
             self.settings['study_condition'] = cond
-            if cond == 'control':
-                self._restore_display()
-                if self._dnd_active:
-                    if not self.standalone:
-                        self.os_ctrl.set_dnd(False)
-                    self._dnd_active = False
-                    self._release_held()
-                self._active_nudge = None
+        if 'ambient_enabled' in values:
+            self.settings['ambient_enabled'] = bool(values['ambient_enabled'])
+        if 'study_pressure' in values and values['study_pressure'] in ('calm', 'pressure'):
+            self.settings['study_pressure'] = values['study_pressure']
+        for sk in ('study_block_id', 'study_task_set', 'study_order_row', 'study_pin_model'):
+            if sk in values and values[sk] is not None:
+                self.settings[sk] = str(values[sk]).strip()[:64]
+        if not self._ambient_enabled():
+            self._restore_display()
+            if self._dnd_active:
+                if not self.standalone:
+                    self.os_ctrl.set_dnd(False)
+                self._dnd_active = False
+                self._release_held()
+            self._active_nudge = None
+        if any(k in values for k in ('study_condition', 'ambient_enabled', 'study_pressure')):
             cur = self.live_state.get()
             if cur is not None:
                 self.publish_live_state(cur.get('features') or {}, self._blocking())
@@ -1036,6 +1063,12 @@ class AuraController:
             'consent': self.consent_info(),
             'study': {
                 'condition': self.settings['study_condition'],
+                'ambient_enabled': bool(self.settings.get('ambient_enabled', True)),
+                'pressure': self.settings.get('study_pressure', 'calm'),
+                'block_id': self.settings.get('study_block_id', ''),
+                'task_set': self.settings.get('study_task_set', ''),
+                'order_row': self.settings.get('study_order_row', ''),
+                'pinned_model': self.settings.get('study_pin_model', ''),
                 'blinded': self.blinded,
                 'lab_unlocked': self.lab_unlocked,
             },

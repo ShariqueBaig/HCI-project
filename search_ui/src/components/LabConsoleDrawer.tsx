@@ -99,10 +99,20 @@ export function LabConsoleDrawer({
     }
   };
 
-  const setCondition = async (cond: 'intervention' | 'control') => {
+  const setCondition = async (cond: 'intervention' | 'control' | 'yoked') => {
     setErr(null);
     try {
       await apiPost('/api/app/settings', { study_condition: cond });
+      onRefresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const updateStudyMeta = async (patch: Record<string, unknown>) => {
+    setErr(null);
+    try {
+      await apiPost('/api/app/settings', patch);
       onRefresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -190,10 +200,11 @@ export function LabConsoleDrawer({
                 <p className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
                   Experimental Condition
                 </p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                <div className="mt-2.5 grid grid-cols-3 gap-2">
                   {([
-                    ['intervention', 'Active (B) — State-aware'],
-                    ['control', 'Control (A) — Prompt-only'],
+                    ['intervention', 'C2 · State-aware'],
+                    ['control', 'C1 · Prompt-only'],
+                    ['yoked', 'C3 · Yoked replay'],
                   ] as const).map(([cond, label]) => {
                     const active = app?.study.condition === cond;
                     return (
@@ -202,7 +213,7 @@ export function LabConsoleDrawer({
                         type="button"
                         disabled={blinded}
                         onClick={() => void setCondition(cond)}
-                        className="aura-target rounded-xl border px-3 text-xs font-medium disabled:opacity-50"
+                        className="aura-target rounded-xl border px-2.5 text-xs font-medium disabled:opacity-50"
                         style={{
                           borderColor: active ? 'var(--aura-calm)' : 'var(--aura-border-interactive)',
                           background: active ? 'var(--aura-calm)' : 'var(--aura-surface)',
@@ -213,6 +224,107 @@ export function LabConsoleDrawer({
                       </button>
                     );
                   })}
+                </div>
+                {app?.study.condition === 'yoked' && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
+                    <span style={{ color: 'var(--aura-muted)' }}>Yoked timeline replays a prior C2 schedule</span>
+                    <button
+                      type="button"
+                      disabled={blinded}
+                      onClick={() => void apiPost('/api/app/study/yoked', {}).then(onRefresh).catch((e) => setErr((e as Error).message))}
+                      className="rounded-lg border px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                      style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+                    >
+                      Sync from latest C2
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-4 space-y-3 border-t pt-3 text-xs" style={{ borderColor: 'var(--aura-border)' }}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="font-medium">Isolate Search Study (Ambient OS Off)</p>
+                      <p className="text-[11px]" style={{ color: 'var(--aura-muted)' }}>
+                        Keeps screen dimming, warmth, DND, and desktop nudges off across arms.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={blinded}
+                      onClick={() => void updateStudyMeta({ ambient_enabled: !(app?.study.ambient_enabled ?? true) })}
+                      className="rounded-full border px-3 py-1 text-xs font-medium disabled:opacity-50"
+                      style={{
+                        borderColor: !(app?.study.ambient_enabled ?? true) ? 'var(--aura-calm)' : 'var(--aura-mild)',
+                        background: !(app?.study.ambient_enabled ?? true) ? 'var(--aura-calm)' : 'var(--aura-surface)',
+                        color: !(app?.study.ambient_enabled ?? true) ? 'var(--aura-bg)' : 'var(--aura-text)',
+                      }}
+                    >
+                      {!(app?.study.ambient_enabled ?? true) ? 'Isolated ✓' : 'Ambient ON'}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Time Pressure</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {(['calm', 'pressure'] as const).map((pr) => {
+                          const active = (app?.study.pressure ?? 'calm') === pr;
+                          return (
+                            <button
+                              key={pr}
+                              type="button"
+                              disabled={blinded}
+                              onClick={() => void updateStudyMeta({ study_pressure: pr })}
+                              className="rounded-lg border py-1.5 text-[11px] font-medium disabled:opacity-50"
+                              style={{
+                                borderColor: active ? 'var(--aura-calm)' : 'var(--aura-border-interactive)',
+                                background: active ? 'var(--aura-calm)' : 'var(--aura-surface)',
+                                color: active ? 'var(--aura-bg)' : 'var(--aura-text)',
+                              }}
+                            >
+                              {pr === 'calm' ? 'Calm' : '2m Timer'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Task Set (S1–S4)</span>
+                      <input
+                        type="text"
+                        disabled={blinded}
+                        defaultValue={app?.study.task_set ?? ''}
+                        onBlur={(e) => void updateStudyMeta({ study_task_set: e.target.value })}
+                        placeholder="All or S1..S4"
+                        className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
+                        style={{ borderColor: 'var(--aura-border-interactive)' }}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Block ID</span>
+                      <input
+                        type="text"
+                        disabled={blinded}
+                        defaultValue={app?.study.block_id ?? ''}
+                        onBlur={(e) => void updateStudyMeta({ study_block_id: e.target.value })}
+                        placeholder="e.g. B1"
+                        className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
+                        style={{ borderColor: 'var(--aura-border-interactive)' }}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Pinned Stage B Model</span>
+                      <input
+                        type="text"
+                        disabled={blinded}
+                        defaultValue={app?.study.pinned_model ?? 'openai/gpt-4.1-nano'}
+                        onBlur={(e) => void updateStudyMeta({ study_pin_model: e.target.value })}
+                        placeholder="openai/gpt-4.1-nano"
+                        className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
+                        style={{ borderColor: 'var(--aura-border-interactive)' }}
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 

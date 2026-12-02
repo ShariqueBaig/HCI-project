@@ -1,6 +1,14 @@
 {
+  "id": "solid-state-drive-vs-hard-disk-drive",
+  "task_set": "S1",
+  "type": "compare",
   "query": "solid state drive vs hard disk drive",
   "task": "Compare: decide which storage type suits a student laptop",
+  "answer_key": [
+    "SSDs use flash memory with no moving parts, giving much faster access and shock resistance.",
+    "HDDs use spinning platters, cost less per gigabyte, and offer larger capacities.",
+    "SSDs suit student laptops better for speed, durability, and portability."
+  ],
   "recorded_at": "2026-11-25",
   "recorded_provider": "wikipedia",
   "sources": [
@@ -49,5 +57,81 @@
       "published": "",
       "provider": "wikipedia"
     }
-  ]
+  ],
+  "stageA": {
+    "tldr": "Solid-state drives (SSDs) are faster, more durable, and have no moving parts compared to hard disk drives (HDDs), which use magnetic storage and mechanical components; SSDs are increasingly replacing HDDs in many applications.",
+    "tldr_source_ids": [
+      "s1",
+      "s4"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "SSDs use integrated circuits and non-volatile memory like NAND flash to store data, offering faster access speeds and resistance to physical shock.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "HDDs store data magnetically on spinning platters with read/write heads, and have been the dominant secondary storage device since the 1960s.",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "SSDs have no moving parts, which allows for lower latency, silent operation, and increased durability compared to HDDs.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c4",
+        "text": "HDDs are generally more affordable per gigabyte and have higher storage capacities, but are slower and more susceptible to physical damage.",
+        "source_ids": [
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Hybrid drives combine SSD and HDD technologies, using SSD as a cache to improve performance while maintaining high capacity at lower cost.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c6",
+        "text": "SSDs are increasingly replacing HDDs in performance-critical applications and consumer devices due to their speed and durability.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "SSD",
+      "HDD",
+      "Hybrid drive",
+      "NAND flash",
+      "Magnetic storage",
+      "Data access speed"
+    ],
+    "comparison_axes": [
+      "speed",
+      "durability",
+      "cost per gigabyte",
+      "technology",
+      "form factor"
+    ],
+    "steps": [],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
 }

@@ -56,6 +56,7 @@ class SearchResult:
     provider: str
     sources: list = field(default_factory=list)
     note: str = ''          # e.g. why a provider was skipped
+    stageA: dict = None     # optional frozen Stage A claims for reproducible study fixtures
 
     def to_dict(self):
         return {'query': self.query, 'provider': self.provider, 'note': self.note,
@@ -146,6 +147,7 @@ class FixtureProvider:
 
     def list(self):
         return [{'id': fx['id'], 'query': fx['query'], 'task': fx.get('task', ''),
+                 'task_set': fx.get('task_set', ''), 'type': fx.get('type', ''),
                  'n_sources': len(fx.get('sources', []))}
                 for fx in self._load_all().values()]
 
@@ -161,7 +163,8 @@ class FixtureProvider:
         srcs = [Source(**{**s, 'provider': s.get('provider') or 'fixture'}) for s in fx['sources'][:k]]
         return SearchResult(query=query, provider='fixture', sources=_renumber(srcs),
                             note='recorded {} via {}'.format(fx.get('recorded_at', '?'),
-                                                             fx.get('recorded_provider', '?')))
+                                                             fx.get('recorded_provider', '?')),
+                            stageA=fx.get('stageA'))
 
 
 # ------------------------------------------------------------------ Tavily --

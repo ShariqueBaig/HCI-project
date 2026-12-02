@@ -274,7 +274,7 @@ class ResearchCollector:
     """Append-only, hash-chained per-session log. Numeric data only."""
 
     def __init__(self, participant_code, tick_hz=3.0, instrument='Aura UI stress engine',
-                 condition='field', operator=''):
+                 condition='field', operator='', metadata=None):
         st = consent_status()
         if not st.get('granted'):
             raise PermissionError('no consent on file -- refusing to record')
@@ -301,7 +301,8 @@ class ResearchCollector:
         self.session_path = os.path.join(folder, self.session_id + '.jsonl')
         self._fh = open(self.session_path, 'a', encoding='utf-8', newline='\n')
         _restrict(self.session_path)
-        self._append({
+        meta = dict(metadata or {})
+        header = {
             'type':       'header',
             'protocol':   PROTOCOL_VERSION,
             'consent':    st.get('version'),
@@ -314,7 +315,11 @@ class ResearchCollector:
             'operator':   operator,
             'tick_hz':    tick_hz,
             'device':     sys.platform,
-        })
+        }
+        for k in ('ambient_enabled', 'pressure', 'block_id', 'task_set', 'order_row', 'pinned_model'):
+            if k in meta and meta[k] not in (None, ''):
+                header[k] = meta[k]
+        self._append(header)
 
     # -- writing ---------------------------------------------------------
 
@@ -377,7 +382,7 @@ class ResearchCollector:
     SEARCH_EVENTS = ('proposal', 'accept', 'dismiss', 'undo', 'expired', 'counterfactual',
                      'superseded', 'standard_view', 'adapted_view', 'source_open', 'backtrack',
                      'followup', 'clarifier', 'facet', 'rage_click', 'hesitation',
-                     'camera_on', 'camera_off',
+                     'camera_on', 'camera_off', 'task_timeout',
                      'mood_sim_start', 'mood_sim_stop')     # so analysis can drop simulated spans
 
     def log_search_event(self, kind, search_id=None, target=None, origin=None, reason=None,
@@ -395,11 +400,14 @@ class ResearchCollector:
             if key:
                 self._search[key] += 1
 
-    def log_task(self, event, task_id, task='', duration_s=None, searches=None):
+    def log_task(self, event, task_id, task='', duration_s=None, searches=None,
+                 pressure=None, block_id=None, task_set=None, timed_out=False):
         if event not in ('start', 'end', 'abandon'):
             return
         rec = {'type': 'task', 't': self._t(), 'event': event, 'task_id': str(task_id)[:60],
-               'task': (task or '')[:200], 'duration_s': duration_s, 'searches': searches}
+               'task': (task or '')[:200], 'duration_s': duration_s, 'searches': searches,
+               'pressure': pressure, 'block_id': block_id, 'task_set': task_set,
+               'timed_out': bool(timed_out)}
         if self._append(rec) and event == 'start':
             self._search['tasks'] += 1
 
@@ -605,8 +613,9 @@ def export_dataset(dest_dir, dedupe=True):
 
     tick_cols = (['session_id', 't', 'score', 'tier', 'label', 'brightness',
                   'breathing', 'simulated'] + feat_cols)
-    sess_cols = (['session_id', 'pseudonym', 'condition', 'protocol', 'tick_hz',
-                  'started', 'duration_s', 'ticks', 'score_mean', 'score_peak',
+    sess_cols = (['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure',
+                  'block_id', 'task_set', 'order_row', 'pinned_model',
+                  'protocol', 'tick_hz', 'started', 'duration_s', 'ticks', 'score_mean', 'score_peak',
                   'peak_at_s', 'calm_s', 'mild_s', 'elevated_s', 'episodes',
                   'breathing', 'notif_held', 'sr_stress', 'sr_valence', 'device',
                   'journal_note', 'journal_reflection'])
@@ -648,7 +657,14 @@ def export_dataset(dest_dir, dedupe=True):
             ts = summary.get('tier_s') or [None, None, None]
             sw.writerow({
                 'session_id': sid, 'pseudonym': summary.get('pseudonym') or header.get('pseudonym'),
-                'condition': header.get('condition'), 'protocol': header.get('protocol'),
+                'condition': header.get('condition'),
+                'ambient_enabled': header.get('ambient_enabled'),
+                'pressure': header.get('pressure'),
+                'block_id': header.get('block_id'),
+                'task_set': header.get('task_set'),
+                'order_row': header.get('order_row'),
+                'pinned_model': header.get('pinned_model'),
+                'protocol': header.get('protocol'),
                 'tick_hz': header.get('tick_hz'), 'started': header.get('started') or summary.get('ended'),
                 'duration_s': summary.get('duration_s'), 'ticks': summary.get('ticks'),
                 'score_mean': summary.get('score_mean'), 'score_peak': summary.get('score_peak'),
@@ -671,21 +687,25 @@ def export_dataset(dest_dir, dedupe=True):
 def _export_search(dest_dir):
     """Aura Search CSVs: one row per search, per search event, per task event and
     per questionnaire. Joined to sessions.csv by session_id."""
-    search_cols = ['session_id', 'pseudonym', 'condition', 't', 'search_id', 'task_id', 'query',
+    search_cols = ['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure', 'block_id',
+                   't', 'search_id', 'task_id', 'query',
                    'query_hash', 'query_words', 'adaptive', 'policy', 'state', 'confidence', 'stress',
                    'camera', 'camera_valence', 'camera_arousal',
                    'reformulation', 'query_uncertain', 'provider', 'n_sources', 'n_claims',
                    'n_claims_shown', 'widgets', 'topology', 'layout_source', 'model_facts',
                    'model_layout', 'ungrounded_removed', 'evaluative_cells', 'ms_retrieval',
                    'ms_stageA', 'ms_stageB', 'ms_total', 'typing_kps', 'typing_error_rate']
-    event_cols = ['session_id', 'pseudonym', 'condition', 't', 'kind', 'search_id', 'target',
-                  'from', 'latency_s', 'reason']
-    task_cols = ['session_id', 'pseudonym', 'condition', 't', 'event', 'task_id', 'task',
-                 'duration_s', 'searches']
-    sam_tlx = ['sam_valence', 'sam_arousal', 'sam_dominance', 'tlx_mental', 'tlx_frustration',
-               'tlx_effort', 'personalization', 'control', 'trust', 'success']
-    survey_cols = (['session_id', 'pseudonym', 'condition', 't', 'kind', 'task_id', 'completed']
-                   + sam_tlx + ['sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text'])
+    event_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id',
+                  't', 'kind', 'search_id', 'target', 'from', 'latency_s', 'reason']
+    task_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set',
+                 't', 'event', 'task_id', 'task', 'duration_s', 'searches', 'timed_out']
+    sam_tlx = ['sam_valence', 'sam_arousal', 'sam_dominance',
+               'tlx_mental', 'tlx_physical', 'tlx_temporal', 'tlx_performance',
+               'tlx_effort', 'tlx_frustration',
+               'personalization', 'control', 'trust', 'success']
+    survey_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id',
+                    't', 'kind', 'task_id', 'completed']
+                   + sam_tlx + ['raw_tlx', 'sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text'])
     paths = {k: os.path.join(dest_dir, k + '.csv')
              for k in ('searches', 'search_events', 'tasks', 'surveys')}
     counts = dict.fromkeys(paths, 0)
@@ -709,7 +729,10 @@ def _export_search(dest_dir):
                 continue                # aborted/crashed session, as in export_dataset()
             h = d['header']
             base = {'session_id': h.get('session_id') or os.path.basename(path)[:-6],
-                    'pseudonym': h.get('pseudonym'), 'condition': h.get('condition')}
+                    'pseudonym': h.get('pseudonym'), 'condition': h.get('condition'),
+                    'ambient_enabled': h.get('ambient_enabled'),
+                    'pressure': h.get('pressure'), 'block_id': h.get('block_id'),
+                    'task_set': h.get('task_set')}
             for r in d['search']:
                 tm, qt = r.get('timings_ms') or {}, r.get('query_typing') or {}
                 row = dict(base)
@@ -724,18 +747,18 @@ def _export_search(dest_dir):
                 w['searches'].writerow(row)
                 counts['searches'] += 1
             for r in d['search_event']:
-                w['search_events'].writerow({**r, **base})
+                w['search_events'].writerow({**base, **r})
                 counts['search_events'] += 1
             for r in d['task']:
-                w['tasks'].writerow({**r, **base})
+                w['tasks'].writerow({**base, **r})
                 counts['tasks'] += 1
             for r in d['survey']:
                 a, sc = r.get('answers') or {}, r.get('scores') or {}
                 row = dict(base, t=r.get('t'), kind=r.get('kind'), task_id=r.get('task_id'),
                            completed=a.get('completed'), answer_text=r.get('answer_text'),
                            sus_items='|'.join(str(int(x)) for x in a.get('sus_items') or []),
-                           sus=sc.get('sus'), efficiency=sc.get('efficiency'),
-                           effectiveness=sc.get('effectiveness'))
+                           raw_tlx=sc.get('raw_tlx'), sus=sc.get('sus'),
+                           efficiency=sc.get('efficiency'), effectiveness=sc.get('effectiveness'))
                 row.update({k: a.get(k) for k in sam_tlx})
                 w['surveys'].writerow(row)
                 counts['surveys'] += 1

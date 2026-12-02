@@ -64,17 +64,53 @@ export function Scale({ label, min, max, value, onChange, low, high }: {
   );
 }
 
+function SliderScale({ label, value, onChange, low, high }: {
+  label: string; value: number | null; onChange: (v: number) => void; low: string; high: string;
+}) {
+  return (
+    <fieldset className="mb-5">
+      <div className="mb-1.5 flex items-baseline justify-between gap-2">
+        <legend className="text-sm font-medium">{label}</legend>
+        <span className="tabular-nums text-xs font-semibold" style={{ color: value === null ? 'var(--aura-subtle)' : 'var(--aura-calm)' }}>
+          {value === null ? 'Not set' : `${value} / 100`}
+        </span>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="w-24 text-right text-xs" style={{ color: 'var(--aura-muted)' }}>{low}</span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={value ?? 50}
+          onChange={(e) => onChange(Number(e.target.value))}
+          onMouseDown={() => { if (value === null) onChange(50); }}
+          aria-label={label}
+          className="h-2 flex-1 cursor-pointer accent-[var(--aura-calm)]"
+        />
+        <span className="w-24 text-xs" style={{ color: 'var(--aura-muted)' }}>{high}</span>
+      </div>
+    </fieldset>
+  );
+}
+
 const TASK_ITEMS: { id: string; label: string; min: number; max: number; low: string; high: string }[] = [
   { id: 'success', label: 'How well did you complete the task?', min: 1, max: 5, low: 'Not at all', high: 'Fully' },
   { id: 'sam_valence', label: 'How did you feel? (pleasure)', min: 1, max: 9, low: 'Unhappy', high: 'Happy' },
   { id: 'sam_arousal', label: 'How did you feel? (arousal)', min: 1, max: 9, low: 'Calm', high: 'Excited' },
   { id: 'sam_dominance', label: 'How did you feel? (control)', min: 1, max: 9, low: 'Controlled', high: 'In control' },
-  { id: 'tlx_mental', label: 'How mentally demanding was the task?', min: 1, max: 7, low: 'Very low', high: 'Very high' },
-  { id: 'tlx_frustration', label: 'How frustrated were you?', min: 1, max: 7, low: 'Very low', high: 'Very high' },
-  { id: 'tlx_effort', label: 'How hard did you have to work?', min: 1, max: 7, low: 'Very low', high: 'Very high' },
   { id: 'personalization', label: 'The results were presented in a way that suited me.', min: 1, max: 7, low: 'Disagree', high: 'Agree' },
   { id: 'control', label: 'I felt in control of how the results were shown.', min: 1, max: 7, low: 'Disagree', high: 'Agree' },
   { id: 'trust', label: 'I trusted the information shown.', min: 1, max: 7, low: 'Disagree', high: 'Agree' },
+];
+
+const TLX_ITEMS: { id: string; label: string; low: string; high: string }[] = [
+  { id: 'tlx_mental', label: 'Mental Demand: How mentally demanding was the task?', low: 'Very low', high: 'Very high' },
+  { id: 'tlx_physical', label: 'Physical Demand: How physically demanding was the task?', low: 'Very low', high: 'Very high' },
+  { id: 'tlx_temporal', label: 'Temporal Demand: How hurried or rushed was the pace?', low: 'Very low', high: 'Very high' },
+  { id: 'tlx_performance', label: 'Performance: How successful were you? (0 = Perfect, 100 = Failure)', low: 'Perfect (0)', high: 'Failure (100)' },
+  { id: 'tlx_effort', label: 'Effort: How hard did you have to work?', low: 'Very low', high: 'Very high' },
+  { id: 'tlx_frustration', label: 'Frustration: How insecure, discouraged, or annoyed were you?', low: 'Very low', high: 'Very high' },
 ];
 
 export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
@@ -84,10 +120,12 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
   onCancel?: () => void;
 }) {
   const [a, setA] = useState<Record<string, number | null>>(() =>
-    Object.fromEntries(TASK_ITEMS.map((i) => [i.id, null])));
+    Object.fromEntries([...TASK_ITEMS, ...TLX_ITEMS].map((i) => [i.id, null])));
   const [completed, setCompleted] = useState(true);
   const [text, setText] = useState('');
-  const missing = TASK_ITEMS.filter((i) => a[i.id] === null).length;
+  const missingQuestions = [...TASK_ITEMS, ...TLX_ITEMS].filter((i) => a[i.id] === null).length;
+  const needsAnswer = completed && text.trim().length < 5;
+  const disabled = missingQuestions > 0 || needsAnswer || busy;
   return (
     <Modal title="About that task" onClose={onCancel}>
       <p className="mb-4 text-sm" style={{ color: 'var(--aura-muted)' }}>{task}</p>
@@ -99,6 +137,23 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
           className="h-4 w-4 accent-[var(--aura-calm)]"
         />
         I finished the task
+      </label>
+      <label className="mb-5 block text-sm">
+        <span className="mb-1 block font-medium">
+          Your answer to the task {completed ? '(required for accuracy scoring)' : '(optional)'}
+        </span>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={500}
+          rows={3}
+          placeholder="Write a concise 1–3 sentence answer from what you found…"
+          className="w-full rounded-lg border bg-transparent p-2.5 text-sm"
+          style={{ borderColor: needsAnswer ? 'var(--aura-mild)' : 'var(--aura-border-interactive)' }}
+        />
+        <span className="text-xs" style={{ color: 'var(--aura-muted)' }}>
+          Stored with this session under your pseudonym. Do not include personal information.
+        </span>
       </label>
       {TASK_ITEMS.map((i) => (
         <Scale
@@ -112,20 +167,21 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
           onChange={(v) => setA((s) => ({ ...s, [i.id]: v }))}
         />
       ))}
-      <label className="mb-4 block text-sm">
-        <span className="mb-1 block font-medium">Your answer to the task (optional)</span>
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          maxLength={500}
-          rows={3}
-          className="w-full rounded-lg border bg-transparent p-2.5 text-sm"
-          style={{ borderColor: 'var(--aura-border-interactive)' }}
-        />
-        <span className="text-xs" style={{ color: 'var(--aura-muted)' }}>
-          Stored with this session. Do not include personal information.
-        </span>
-      </label>
+      <div className="my-4 border-t pt-4" style={{ borderColor: 'var(--aura-border)' }}>
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
+          Workload (NASA-TLX · 0–100)
+        </p>
+        {TLX_ITEMS.map((i) => (
+          <SliderScale
+            key={i.id}
+            label={i.label}
+            low={i.low}
+            high={i.high}
+            value={a[i.id]}
+            onChange={(v) => setA((s) => ({ ...s, [i.id]: v }))}
+          />
+        ))}
+      </div>
       <div className="flex gap-2">
         {onCancel && (
           <button
@@ -140,12 +196,16 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
         )}
         <button
           type="button"
-          disabled={missing > 0 || busy}
+          disabled={disabled}
           onClick={() => onSubmit({ ...(a as Record<string, number>), completed }, text)}
           className="aura-target flex-1 rounded-lg text-sm font-medium disabled:opacity-50"
           style={{ background: 'var(--aura-calm)', color: 'var(--aura-bg)' }}
         >
-          {missing > 0 ? `${missing} question${missing > 1 ? 's' : ''} left` : 'Submit'}
+          {missingQuestions > 0
+            ? `${missingQuestions} question${missingQuestions > 1 ? 's' : ''} left`
+            : needsAnswer
+            ? 'Write your task answer to submit'
+            : 'Submit'}
         </button>
       </div>
     </Modal>

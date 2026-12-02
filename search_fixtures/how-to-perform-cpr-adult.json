@@ -1,0 +1,143 @@
+{
+  "id": "how-to-perform-cpr-adult",
+  "task_set": "S2",
+  "type": "how-to",
+  "query": "how to perform hands only CPR adult",
+  "task": "How-to: list the key steps to perform CPR on an adult",
+  "answer_key": [
+    "Check responsiveness/breathing and call emergency services.",
+    "Place hands on the center of the chest and push hard and fast (100–120 compressions/min, ~5 cm depth).",
+    "Allow full chest recoil and continue until help or an AED arrives."
+  ],
+  "recorded_at": "2026-11-30",
+  "recorded_provider": "tavily",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "Hands-Only CPR: Easy Steps to Save a Life in Seconds",
+      "url": "https://cprvam.com/blog/hands-only-cpr",
+      "snippet": "3. Place Your Hands Correctly Place the person on their back on a firm, flat surface if possible. Kneel beside their chest and place the heel of one hand in the center of the chest, over the breastbone. Place your other hand on top and interlock your fingers. Position your shoulders directly over your hands so you can use your upper body to deliver strong, steady compressions. 4. Push Hard and ...",
+      "content": "3. Place Your Hands Correctly Place the person on their back on a firm, flat surface if possible. Kneel beside their chest and place the heel of one hand in the center of the chest, over the breastbone. Place your other hand on top and interlock your fingers. Position your shoulders directly over your hands so you can use your upper body to deliver strong, steady compressions. 4. Push Hard and Fast Begin chest compressions at a rate of 100–120 compressions per minute. For an adult, push to the recommended compression depth and allow the chest to return fully after each compression. Keep a steady rhythm and avoid unnecessary pauses. High-quality CPR depends on effective compression rate, depth, full chest recoil, and consistent compressions. Hands-only CPR is a simple lifesaving technique that uses chest compressions without rescue breaths. It allows bystanders to act quickly when an adult suddenly collapses, becomes unresponsive, and does not breathe normally. These compressions help maintain blood flow to the brain and vital organs until emergency help arrives. The American Heart Association (AHA) recommends starting CPR immediately when cardiac arrest is suspected. During hands-only CPR, push hard and fast in the center of the chest at 100-120 compressions per minute, allow the chest to fully recoil, minimize interruptions, and use an AED as soon as possible. If you are not sure whether the person needs CPR, call 911 and follow the emergency dispatcher’s instructions. If someone is nearby, ask them to get an AED while you start CPR. Remember: Gasping is not normal breathing. Someone in cardiac arrest may make occasional gasping sounds, so do not wait for normal breathing to return before starting CPR. How to Perform Hands-Only CPR: Step-by-Step Guide When an adult suddenly collapses, does not respond, and is not breathing normally or is only gasping, start hands-only CPR as soon as possible. Quick, effective chest compressions can help maintain blood flow until emergency medical help arrives. 1. Check for Responsiveness and Normal Breathing",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s2",
+      "title": "How to Perform CPR: Hands-Only and Mouth-to-Mouth",
+      "url": "https://www.healthline.com/health/cpr-adult",
+      "snippet": "If an AED is readily available, use it to check the person’s heart rhythm. The machine may also instruct you to deliver one electric shock to their heart before beginning chest compressions. If an AED isn’t immediately available, start chest compressions immediately. 6. Locate hand position. If the person is an adult, place the heel of one of your hands in the center of their chest, between the ...",
+      "content": "If an AED is readily available, use it to check the person’s heart rhythm. The machine may also instruct you to deliver one electric shock to their heart before beginning chest compressions. If an AED isn’t immediately available, start chest compressions immediately. 6. Locate hand position. If the person is an adult, place the heel of one of your hands in the center of their chest, between the nipples. Put your other hand on top of the first. Interlock your fingers and raise them up so only the heel of your hand remains on their chest. 7. Begin compressions. 7. Begin compressions. To start compressions on an adult, use your upper body to push straight down on their chest at least 2 inches. Perform these at a rate of 100 to 120 compressions per minute. Allow their chest to recoil between compressions. 8. Continue compressions. Repeat the compression cycle until the person starts to breathe or medical help arrives. If the person begins to breathe, have them lie on their side quietly until medical assistance is on the scene. Mouth-to-mouth resuscitation, or CPR with breaths, is appropriate to give to an adult, teen, child, or infant. The chest compression technique is different for each age group. When the AHA revised its CPR guidelines in Since then, the . 1. Perform chest compressions. After checking the scene for safety and placing the person on a firm, flat surface, perform 30 chest compressions. 2. Open the airway. Put the palm of your hand on the person’s forehead and tilt your head back. Gently lift their chin forward with your other hand. 3. Give rescue breaths. With the airway open, pinch the nostrils shut, and cover the person’s mouth with a CPR face mask to make a seal. For infants, cover both mouth and nose with the mask. If a mask isn’t available, cover the person’s mouth with yours. Give two rescue breaths, each lasting about 1 second. Watch for their chest to rise with each breath. If it doesn’t, reposition the face mask and try again. 4. Alternate rescue breathing with chest compressions.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s3",
+      "title": "A guide to Hands Only CPR – CPR Test",
+      "url": "https://cpr-test.org/a-guide-to-hands-only-cpr",
+      "snippet": "How to perform hands only CPR 1. Make sure the casualty is lying flat on the ground. 2. Kneel next to the casualty’s chest. 3. Place the heel of your hand in the middle of the casualty’s chest between the nipples and place your other hand on top of the first one. Interlock your fingers keeping your elbows straight and your shoulders right above your hands 4. Using your upper body weight and arms, ...",
+      "content": "How to perform hands only CPR 1. Make sure the casualty is lying flat on the ground. 2. Kneel next to the casualty’s chest. 3. Place the heel of your hand in the middle of the casualty’s chest between the nipples and place your other hand on top of the first one. Interlock your fingers keeping your elbows straight and your shoulders right above your hands 4. Using your upper body weight and arms, push hard, straight down on the casualty’s chest to at least 2 – 3 inches or 5 -6cm 5. Keep pushing hard and fast at a rate of 100 – 120compressions per minute. Don’t stop until help arrives or the person is showing signs of life. Sing a fast-paced song (if it helps) to maintain the rhythm, we recommend Stayin Alive! 6. Only stop when emergency medical help arrives or you become exhausted.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s4",
+      "title": "What is Hands-only CPR and Why is it Important?",
+      "url": "https://cpraedcourse.com/blog/what-is-hands-only-cpr",
+      "snippet": "Body Position Position yourself so your shoulders are directly above your hands, with elbows locked. Keep your body steady to maintain consistent depth and rhythm. For very large-bodied or frail individuals, you may need to adjust the position for effective compressions. Compressions You must press down at least 2 inches (5 cm) for adults at a rate of 100–120 compressions per minute. A steady ...",
+      "content": "Body Position Position yourself so your shoulders are directly above your hands, with elbows locked. Keep your body steady to maintain consistent depth and rhythm. For very large-bodied or frail individuals, you may need to adjust the position for effective compressions. Compressions You must press down at least 2 inches (5 cm) for adults at a rate of 100–120 compressions per minute. A steady rhythm similar to that of the beat of “Stayin’ Alive” by the Bee Gees helps maintain blood flow to key organs until help arrives. When performing hands-only CPR, you must keep the following things in mind: --- Category Guideline Depth Push at least 2 inches deep for adults Rate Maintain 100–120 compressions per minute Consistency Avoid pauses; continuous compressions are crucial Recoil Let the chest fully return to its normal position between pushes Why is Mouth-to-Mouth No Longer Recommended? Mouth-to-mouth is not entirely eliminated from CPR guidelines. Even now, AHA emphasizes simplicity for untrained bystanders. However, it’s no longer the default recommendation for untrained bystanders in adult sudden cardiac arrest. Reasons for this change include: --- Step What to Do Why It Matters Check Responsiveness and Breathing Tap the person’s shoulder and shout, “Are you okay?” Look for normal breathing, not gasping or occasional agonal breaths. Confirms cardiac arrest and prevents delay. Call Emergency Services (911) Dial 911 or ask someone nearby to call. Request an AED if one is available. Follow dispatcher instructions. Early activation of emergency help improves survival. Position Your Hands Correctly Place the heel of one hand on the center of the chest (lower half of sternum), the other hand on top. Keep elbows straight and shoulders over hands. Ensures full, effective compressions.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s5",
+      "title": "CPR Hand Placement – Positioning Your Hands for Chest Compressions - ProCPR",
+      "url": "https://www.procpr.org/blog/training/cpr-hand-placement-positioning-your-hands-for-chest-compressions",
+      "snippet": "CPR hand positioning for adults To perform CPR on an adult, begin by placing the heel of your hand on the center of the chest. Next, place your other hand on top and interlock your fingers. Hold your arms straight with your shoulders directly over your hands. Use both your arm strength and the strength of your upper body to do effective chest compressions. The proper ratio of compressions to ...",
+      "content": "CPR hand positioning for adults To perform CPR on an adult, begin by placing the heel of your hand on the center of the chest. Next, place your other hand on top and interlock your fingers. Hold your arms straight with your shoulders directly over your hands. Use both your arm strength and the strength of your upper body to do effective chest compressions. The proper ratio of compressions to rescue breaths ratio is 30:2 if you are CPR certified. If you’re not certified and you aren’t sure how to provide rescue breaths, stick to hands-only CPR. CPR hand positioning for children",
+      "published": "",
+      "provider": "tavily"
+    }
+  ],
+  "stageA": {
+    "tldr": "To perform hands-only CPR on an adult, place the heel of one hand in the center of the chest, interlock your fingers with the other hand, and push hard and fast at 100-120 compressions per minute, at least 2 inches deep, until help arrives or the person shows signs of life.",
+    "tldr_source_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Place the heel of one hand in the center of the chest, between the nipples, and interlock the fingers of the other hand on top.",
+        "source_ids": [
+          "s2",
+          "s3",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Push hard and fast at a rate of 100-120 compressions per minute, at least 2 inches deep for adults.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c3",
+        "text": "Allow the chest to fully recoil between compressions to maintain blood flow.",
+        "source_ids": [
+          "s1",
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c4",
+        "text": "Continue compressions until emergency help arrives or the person begins to breathe normally.",
+        "source_ids": [
+          "s2",
+          "s3",
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Position your shoulders directly over your hands with elbows locked for effective compressions.",
+        "source_ids": [
+          "s4",
+          "s5"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "Hands-only CPR",
+      "adult",
+      "chest compressions",
+      "rate",
+      "depth",
+      "AED"
+    ],
+    "comparison_axes": [],
+    "steps": [
+      "Ensure the person is lying flat on a firm surface.",
+      "Kneel beside the person's chest.",
+      "Place the heel of one hand in the center of the chest, between the nipples.",
+      "Interlock your fingers with your other hand on top of the first.",
+      "Position your shoulders directly over your hands with elbows locked.",
+      "Push hard and fast, at least 2 inches deep, at a rate of 100-120 compressions per minute.",
+      "Allow the chest to fully recoil between compressions.",
+      "Continue until emergency services arrive or the person shows signs of life."
+    ],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
+}

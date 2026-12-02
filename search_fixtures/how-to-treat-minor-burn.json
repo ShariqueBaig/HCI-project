@@ -1,0 +1,175 @@
+{
+  "id": "how-to-treat-minor-burn",
+  "task_set": "S4",
+  "type": "how-to",
+  "query": "first aid how to treat a minor burn",
+  "task": "How-to: list the first-aid steps to treat a minor burn",
+  "answer_key": [
+    "Cool the burn under cool (not ice-cold) running water for 10–20 minutes.",
+    "Remove tight rings/clothing gently before swelling if not stuck to skin; do not pop blisters.",
+    "Cover loosely with a sterile non-stick dressing and avoid butter/oils."
+  ],
+  "recorded_at": "2026-11-30",
+  "recorded_provider": "tavily",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "<u>Initial First Aid Treatment for Minor Burns</u>",
+      "url": "https://inside.lanecc.edu/media/962",
+      "snippet": "Stop the burning process: cool the burn with running cool (not cold) water for at least 5 minutes. But do not use ice, as this may cause further skin damage. Do not over cool! If the victim starts to shiver, stop the cooling process. Remove all jewelry, watches, rings and clothing around the burned area as soon as possible. Administer an over-the-counter pain reliever such as ibuprofen or ...",
+      "content": "Stop the burning process: cool the burn with running cool (not cold) water for at least 5 minutes. But do not use ice, as this may cause further skin damage. Do not over cool! If the victim starts to shiver, stop the cooling process. Remove all jewelry, watches, rings and clothing around the burned area as soon as possible. Administer an over-the-counter pain reliever such as ibuprofen or acetaminophen for pain control. Follow the directions on the label. Consult a physician or health care provider if pain is not relieved. Cover the burn with a sterile gauge bandage or clean cloth. Wrap the burned area loosely to avoid putting too much pressure on the burn tissue. Minor burns will usually heal without further treatment. - Minor burns will usually heal without further treatment. For small area burns, apply soothing lotions that contains aloe vera to the burned area to help relieve the pain and discomfort. Seek medical attention if there is a persistent fever not relieved by medication or redness that may extend beyond the border of the burn or pain is not controlled by ibuprofen or acetaminophen. Drink plenty of fluids (electrolyte containing solutions such as gator aid) if the person appears to be dehydrated. DON’TS - Do not apply ice – this may cause further damage to the skin. Do not use any butter, ointments or other home remedies on the burn. Such substances may trap the heat in the tissue and makes the burn worse. Do not break any blisters…leave intact. Do not delay seeing medical attention if the burn is larger than the size of the victim’s palm.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s2",
+      "title": "Dr. Deena's Daily Dose: First-Aid Tip #2: Treatment of Minor Burns (First Degree & Some Second Degree Burns)",
+      "url": "http://doctor-deena.blogspot.com/2013/02/tip-2-first-aid-for-minor-burns-how-to.html",
+      "snippet": "1. Cool the burn: This will provide some pain relief and decrease swelling Run cool water over the burned area for 10 minutes or until your pain improves You can also fill a small bucket with cool water and place the burned area inside the bucket for 10 minutes or until the pain improves Do NOT put ice on the burn Do NOT use ice-cold water to cool the burn 2. Wrap the burn: This will protect the ...",
+      "content": "1. Cool the burn: This will provide some pain relief and decrease swelling Run cool water over the burned area for 10 minutes or until your pain improves You can also fill a small bucket with cool water and place the burned area inside the bucket for 10 minutes or until the pain improves Do NOT put ice on the burn Do NOT use ice-cold water to cool the burn 2. Wrap the burn: This will protect the skin which has been damaged and is very weak and fragile -Put a sterile gauze dressing or clean cloth over the burn -Avoid applying any ointments over the burn -Wrap the burn loosely,not too tight, so that you do not accidentally break a blister or peel off skin 3. Pain relief: As your burn heals, the pain will slowly improve over time -Treat your pain with non-prescription pain relievers like ibuprofen (Advil) or acetaminophen (Tylenol) -If the pain is unbearable despite these medications, seek medical attention 4. Do not break blisters This can lead to an infection. Allow the blisters to heal on their own! 5. If your skin itches as it heals, you can use Aloe-vera for some relief 1-2 days after initial injury 6. Watch for signs of infection If your burn appears to be getting worse over time with increased redness, tenderness, or drainage of pus -- these may represent signs of an infection, and you should seek medical attention right away Your burn should heal naturally over time, and may result in the healed skin being slightly darker than the surrounding skin (this is normal).",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s3",
+      "title": "How to Treat Minor Burns: First Aid Basics",
+      "url": "https://cprcertificationnow.com/blogs/mycpr-now-blog/how-to-treat-minor-burns-first-aid-basics",
+      "snippet": "Note: Step 3: Protect and Soothe For First-Degree Burns: 1. After cooling the burn, gently pat it dry with a clean, soft cloth. 2. Apply an over-the-counter burn ointment or aloe vera gel to the affected area. These products can help soothe the skin and provide a protective barrier. 3. Cover the burn with a sterile non-stick bandage or gauze to prevent infection. For Second-Degree Burns: 1. Do ...",
+      "content": "Note: Step 3: Protect and Soothe For First-Degree Burns: 1. After cooling the burn, gently pat it dry with a clean, soft cloth. 2. Apply an over-the-counter burn ointment or aloe vera gel to the affected area. These products can help soothe the skin and provide a protective barrier. 3. Cover the burn with a sterile non-stick bandage or gauze to prevent infection. For Second-Degree Burns: 1. Do not pop any blisters that have formed. Leave them intact to protect the underlying skin. 2. Follow the same steps as for first-degree burns, applying an ointment and covering the burn with a bandage. Step 4: Manage Pain . Step 1: Assess the Burn Before taking any action, assess the severity of the burn: First-Degree Burn: Involves only the outer layer of skin, causing redness and pain. The skin is still intact. Second-Degree Burn: Affects deeper layers of skin, causing blistering, intense pain, and potential swelling. Third-Degree Burn: A severe burn that affects all layers of skin, often appearing white or charred. Third-degree burns require immediate medical attention. Step 2: Cool the Burn For First-Degree and Some Second-Degree Burns: 1. Hold the burned area under cool (not cold) running water for about 10-15 minutes. This helps reduce pain and prevent further tissue damage. 2. Alternatively, you can apply a cold, damp cloth to the burn for a similar soothing effect. Note: Step 4: Manage Pain Over-the-counter pain relievers like ibuprofen or acetaminophen can help manage pain and reduce inflammation. Follow the recommended dosage instructions. Step 5: Watch for Signs of Infection Keep an eye on the burn as it heals. If you notice increasing pain, redness, swelling, or pus, these might be signs of infection. Consult a medical professional if infection is suspected. When to Seek Medical Attention While minor burns can often be treated at home, there are situations where medical attention is necessary:",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s4",
+      "title": "First Aid for Minor Burns: How to Treat First-Degree Burns and Scalds",
+      "url": "https://www.firstaidpro.com.au/blog/first-aid-for-minor-burns-how-to-treat-first-degree-burns-and-scalds",
+      "snippet": "This article will guide you through how to treat First Aid for Minor Burns and scalds. For minor burns, promptly cool the burn by immersing it in cool tap water or applying cold, wet compresses for about 10 minutes or until the pain subsides. Once cooled, apply petroleum jelly 2-3 times daily to maintain moisture and aid healing. It’s important to avoid ointments, toothpaste, or butter, as these ...",
+      "content": "This article will guide you through how to treat First Aid for Minor Burns and scalds. For minor burns, promptly cool the burn by immersing it in cool tap water or applying cold, wet compresses for about 10 minutes or until the pain subsides. Once cooled, apply petroleum jelly 2-3 times daily to maintain moisture and aid healing. It’s important to avoid ointments, toothpaste, or butter, as these may increase the likelihood of infection. first degree burns 1. Stop the Burning Process: Remove the source of the burn. Use cool running water, a blanket, or roll the person on the ground if needed. Remove any clothing or jewelry near the burnt area, but leave any material stuck to the burn to avoid causing further damage. For electrical burns, ensure the person is safely away from the power source before providing aid. Quick action is key to preventing further damage and reducing the risk of complications. It’s important to remember that the sooner the burning process is stopped, the less severe the injury will be. Key Points to Remember When Treating Minor Burns Always supervise children in the kitchen, and keep hot food and drinks out of reach. Limit the temperature of hot water that reaches your bath and shower to 50°C. Use cool running water to treat a burn as soon as possible and seek medical attention. A Note of Caution - Not All Burns Are the Same For second- or third-degree burns, use only water until medical help arrives—other treatments can worsen the injury. Major burns—covering more than 20% of an adult’s body or 10% of a child’s—require emergency care. Start by cooling the burn with cold running water, then call triple zero (000).",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s5",
+      "title": "How to Treat a Burn: First Aid Steps in the Right Order",
+      "url": "https://acibademinternational.com/blog/how-to-treat-a-burn-first-aid-in-the-right-order",
+      "snippet": "Technique matters: lay a piece of film over the burn in layers rather than wrapping it around a limb. A circumferential wrap can tighten as swelling continues and squeeze like a band. For a burned hand or foot, a clean, clear plastic bag does the same job neatly. No cling film? Use a sterile non-stick dressing or, failing that, a clean, lint-free cloth. What to avoid: Fluffy materialscotton balls ...",
+      "content": "Technique matters: lay a piece of film over the burn in layers rather than wrapping it around a limb. A circumferential wrap can tighten as swelling continues and squeeze like a band. For a burned hand or foot, a clean, clear plastic bag does the same job neatly. No cling film? Use a sterile non-stick dressing or, failing that, a clean, lint-free cloth. What to avoid: Fluffy materialscotton balls and fuzzy towels shed fibers into the wound Adhesive bandages stuck directly on burned skinremoval takes healing tissue with it Tight wrapping of any kind Keep the covering loose, clean, and changeable. For a minor burn managed at home, a fresh non-stick dressing daily, or whenever it gets wet or dirty, is a reasonable rhythm, per MedlinePlus aftercare guidance. What will help heal a burn quickly? Thorough early cooling, then a moist, protected wound environment. Cool the burn under running water for 20 minutes, then keep it covered with a non-stick dressing changed daily, with a thin layer of plain petroleum jelly to prevent drying. Leave blisters intact, don’t pick peeling skin, stay hydrated, eat adequate protein, and avoid smoking, which slows tissue repair. Minor burns typically heal in one to three weeks. What is the best way to treat a first-degree burn? - A thin layer of bland emollientplain petroleum jelly, applied once the skin is fully cooled, keeps the surface from drying and cracking. Skip fragranced lotions and anything with alcohol. A non-stick dressing, changed daily or when wet or soiled, per MedlinePlus aftercare guidance. Wash gently with mild soap and water at each change; don’t scrub. Aloe vera has modest supporting evidence for minor burns and is reasonable if you like it, pure gel, not scented blends.",
+      "published": "",
+      "provider": "tavily"
+    }
+  ],
+  "stageA": {
+    "tldr": "To treat a minor burn, cool the burn with running cool water for at least 5-10 minutes, cover it loosely with a sterile bandage or clean cloth, and use over-the-counter pain relievers like ibuprofen or acetaminophen. Avoid applying ice, butter, ointments, or popping blisters, and seek medical attention if the burn worsens or is larger than the palm of the hand.",
+    "tldr_source_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Cooling the burn with running cool water for at least 5 minutes helps stop the burning process and reduces pain.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3",
+          "s4",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Covering the burn loosely with a sterile gauze or clean cloth protects the skin and prevents infection.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3",
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c3",
+        "text": "Do not apply ice, butter, ointments, or home remedies to the burn, as these can cause further damage or infection.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c4",
+        "text": "Over-the-counter pain relievers like ibuprofen or acetaminophen can help manage pain and inflammation.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c5",
+        "text": "Seek medical attention if the burn is larger than the palm of the hand, shows signs of infection, or pain is not relieved.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s4"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c6",
+        "text": "Blisters should be left intact to prevent infection and promote healing.",
+        "source_ids": [
+          "s2",
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c7",
+        "text": "Applying aloe vera or soothing lotions can help relieve pain as the burn heals.",
+        "source_ids": [
+          "s1",
+          "s2"
+        ],
+        "importance": 1
+      },
+      {
+        "id": "c8",
+        "text": "Minor burns usually heal without further treatment within one to three weeks.",
+        "source_ids": [
+          "s1",
+          "s4"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "burn",
+      "first aid",
+      "cool water",
+      "bandage",
+      "pain relievers",
+      "blisters"
+    ],
+    "comparison_axes": [],
+    "steps": [
+      "Stop the burning process by removing the source of the burn.",
+      "Cool the burn with running cool water for at least 5-10 minutes.",
+      "Gently pat the burn dry with a clean cloth.",
+      "Apply an over-the-counter burn ointment or aloe vera gel to soothe the skin.",
+      "Cover the burn loosely with a sterile non-stick bandage or clean cloth.",
+      "Take over-the-counter pain relievers like ibuprofen or acetaminophen as needed.",
+      "Avoid applying ice, butter, ointments, or home remedies.",
+      "Seek medical attention if the burn is larger than the palm of the hand or shows signs of infection."
+    ],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "id": "how-to-purify-water-emergency",
+  "task_set": "S3",
+  "type": "how-to",
+  "query": "how to purify drinking water boiling filtration chlorine emergency",
+  "task": "How-to: list the steps to purify drinking water in an emergency",
+  "answer_key": [
+    "Filter or let cloudy water settle through a clean cloth or coffee filter first.",
+    "Bring clear water to a rolling boil for at least 1 minute (3 minutes at high altitude).",
+    "If boiling is impossible, disinfect with unscented household bleach/chlorine tablets and wait ~30 minutes."
+  ],
+  "recorded_at": "2026-11-30",
+  "recorded_provider": "tavily",
+  "sources": [
+    {
+      "id": "s1",
+      "title": "How to Purify Water: Complete Emergency Water Treatment Guide 2026",
+      "url": "https://emergencygearlab.com/tools/how-to-purify-water",
+      "snippet": "Quick Answer: Boiling is the most reliable way to purify water in an emergency — the CDC recommends a rolling boil for one minute, or three minutes above 6,500 feet, which kills bacteria, viruses and parasites alike. If you cannot boil, the second choice depends on the threat: the CDC notes that chlorine and iodine do not reliably inactivate Cryptosporidium, so chemical tablets alone are not ...",
+      "content": "Quick Answer: Boiling is the most reliable way to purify water in an emergency — the CDC recommends a rolling boil for one minute, or three minutes above 6,500 feet, which kills bacteria, viruses and parasites alike. If you cannot boil, the second choice depends on the threat: the CDC notes that chlorine and iodine do not reliably inactivate Cryptosporidium, so chemical tablets alone are not enough where that parasite is a risk. A filter with an absolute pore size of 1 micron or smaller (NSF Standard 53 or 58) removes Cryptosporidium and Giardia but not viruses, while chlorine dioxide handles Cryptosporidium given up to four hours of contact time. The robust emergency answer is to combine them: filter first to remove sediment and protozoa, then boil or chemically disinfect to kill Method Kills / Removes Contact Time Critical Limitation --- --- Boiling Bacteria, viruses, protozoa — all of it 1 min rolling boil (3 min above 6,500 ft) Needs fuel; removes no chemicals or heavy metals Filter, absolute pore ≤1 micron Giardia, Cryptosporidium, bacteria Immediate Does not remove viruses unless rated for them Household chlorine bleach Bacteria, most viruses 30+ min Not effective against Cryptosporidium Iodine tablets Bacteria, most viruses, Giardia 30+ min Not effective against Cryptosporidium; taste; not for pregnancy or thyroid conditions Chlorine dioxide Bacteria, viruses, Giardia 4 hours for Cryptosporidium Slowest, but the only chemical that touches Crypto . The Big 3: Universal Water Purification Methods These three methods form the foundation of emergency water treatment and should be in every preparedness arsenal: 1. Boiling: The Gold Standard Effectiveness: Kills all bacteria, viruses, and parasites Time Required: 1 minute at sea level, 3 minutes above 6,500 feet Equipment Needed: Heat source, pot or container Boiling remains the most reliable method for eliminating biological contaminants. The CDC recommends a rolling boil for one minute at sea level, increasing to three minutes at high altitude. This method destroys all vegetative bacteria, viruses, and parasitic cysts. Pro Tips:",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s2",
+      "title": "Emergency Water Purification",
+      "url": "https://cnrh.cnic.navy.mil/Portals/79/PMRF_Barking_Sands/Documents/Emergency%20Water%20Purification.pdf?ver=CSImv_ZnOGD3rpK4thcrtg%3D%3D",
+      "snippet": "Emergency Water Purification In an emergency, to purify drinking water, two methods are most often used. They are boiling the water and adding chlorine (household bleach, such as <u>Regular</u> Clorox) to it. Most emergency experts and health officials suggest a mixture of 8 drops of bleach to a gallon of generally clear water for best results. Based on environment or cloudiness of the water, you ...",
+      "content": "Emergency Water Purification In an emergency, to purify drinking water, two methods are most often used. They are boiling the water and adding chlorine (household bleach, such as <u>Regular</u> Clorox) to it. Most emergency experts and health officials suggest a mixture of 8 drops of bleach to a gallon of generally clear water for best results. Based on environment or cloudiness of the water, you may want to change the quantity of drops to 16 per gallon of cloudy or murky water. Please remember that this is a guideline. As suggested by the EPA, vigorous boiling for at least one minute (preferably more) will kill any disease causing microorganisms present in water (at altitudes above 5000 feet above sea level, boil for three to five minutes longer). The flat taste of boiled water can be improved by pouring it back and forth from one container to another (called aeration), by allowing it to stand in a closed container for a few hours, or by adding a small pinch of salt for each quart of water boiled. When boiling is not practical, chemical disinfection should be used. Common household bleach contains a chlorine compound that will disinfect water. The treated water should be mixed thoroughly and allowed to stand, preferably covered, for 30 minutes. The water should have a slight chlorine odor; if not, The water should have a slight chlorine odor; if not, repeat the dosage and allow the water to stand for an additional 15 minutes. If the treated water has too strong a chlorine taste, it can be made more pleasing by allowing the water to stand exposed to the air for a few hours or by pouring it from one clean container to another several times.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s3",
+      "title": "How to Purify Water: Purification Ways for Home and Emergencies – Frizzlife",
+      "url": "https://www.frizzlife.com/blogs/guide/how-to-purify-water-purification-ways-for-home-and-emergencies",
+      "snippet": "Steps: 1. Bring water to a rolling boil. This means big, steady bubbles. 2. Keep boiling for 1 minute (if you're above 6,500 feet/2,000 meters, boil for 3 minutes). 3. Let the water cool, then store in a clean, covered container. What it kills: Bacteria, viruses, and protozoan parasites. What it does NOT remove: Chemicals, metals, or salts. Extra tip: If the water is cloudy, let the sediment ...",
+      "content": "Steps: 1. Bring water to a rolling boil. This means big, steady bubbles. 2. Keep boiling for 1 minute (if you're above 6,500 feet/2,000 meters, boil for 3 minutes). 3. Let the water cool, then store in a clean, covered container. What it kills: Bacteria, viruses, and protozoan parasites. What it does NOT remove: Chemicals, metals, or salts. Extra tip: If the water is cloudy, let the sediment settle or pour it through a clean cloth first. purify water Chemical Disinfection (Chlorine, Iodine, Bleach) Based on U.S. EPA emergency guidelines, chemical water treatments are great for emergencies or travel. Steps: Use chlorine or iodine tablets as directed on package. If using household bleach (unscented—no added colors or scents): Method Removes Pros Cons Best Use Boiling Microbes Simple, kills germs Needs heat, slow, no chemicals removed Emergencies, home, camping Chemical tabs (chlorine, iodine) Microbes Portable, quick Taste, not all chemicals removed Travel, field, emergencies Filtration (RO, carbon, ceramic, straw) Microbes, some chemicals Versatile, many types Cost, filter upkeep, some waste Home, outdoors, prepper, daily use UV (lamp/solar) Microbes Fast, no taste change Needs clear water, electricity Travel, home, clear stream/river Distillation Nearly all Works on heavy metals, salts Slow, uses energy Off-grid, home, emergency Add 2 drops per 1 liter (quart) of water. Stir and let stand for 30 minutes. The water should smell slightly of chlorine; if not, repeat. For muddy water, first filter through a cloth and let it settle. Chemical Amount per Liter Wait Time Kills Viruses? Removes Chemicals? Bleach 2 drops 30 min Yes No Iodine Per instructions 30 min Yes No Chlorine tabs As labeled 30+ min Yes No When not to use: Iodine is not safe for pregnant women, people with thyroid issues, or long-term use. Water Filtration Filtration removes particles and many microbes, and with some types, even chemicals. Main Types: Gravity filters: Use gravity to filter water. No electricity needed.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s4",
+      "title": "https://foodwatersurvival.com/6-proven-water-purification-techniques-for-emergencies/",
+      "url": "https://foodwatersurvival.com/6-proven-water-purification-techniques-for-emergencies",
+      "snippet": "Chlorine Bleach While boiling water offers a reliable method for purifying water in emergencies, using chlorine bleach presents an alternative solution that effectively eliminates a wide array of pathogens. For effective emergency water filtration, it's crucial to use 5 percent unscented bleach, adding precisely 1/8 teaspoon per gallon of water. Once added, you should shake the water thoroughly, ...",
+      "content": "Chlorine Bleach While boiling water offers a reliable method for purifying water in emergencies, using chlorine bleach presents an alternative solution that effectively eliminates a wide array of pathogens. For effective emergency water filtration, it's crucial to use 5 percent unscented bleach, adding precisely 1/8 teaspoon per gallon of water. Once added, you should shake the water thoroughly, allowing it to sit for at least one hour before it's safe to drink. This process ensures potable water by targeting and neutralizing harmful bacteria and viruses, thus acting as an efficient purification method.",
+      "published": "",
+      "provider": "tavily"
+    },
+    {
+      "id": "s5",
+      "title": "Water Purification | Washington State Department of Health",
+      "url": "https://doh.wa.gov/emergencies/be-prepared-be-safe/severe-weather-and-natural-disasters/water-purification",
+      "snippet": "Purifying by boiling If your tap water is unsafe, boiling is the best method to kill disease-causing organisms. If tap water is unavailable, the following may be considered as potential water sources. Water taken from these sources should be boiled before drinking. Rainwater Lakes Rivers and streams Natural springs Ponds Caution: Many chemical pollutants will not be removed by boiling. Cloudy ...",
+      "content": "Purifying by boiling If your tap water is unsafe, boiling is the best method to kill disease-causing organisms. If tap water is unavailable, the following may be considered as potential water sources. Water taken from these sources should be boiled before drinking. Rainwater Lakes Rivers and streams Natural springs Ponds Caution: Many chemical pollutants will not be removed by boiling. Cloudy water should be filtered before boiling. Filter cloudy water using coffee filters, paper towels, cheesecloth or a cotton plug in a funnel. Bring the water to a rolling boil for at least one full minute. Let the water cool before drinking. Add two drops of household bleach per gallon to maintain water quality while in storage. Purifying by adding liquid chlorine bleach",
+      "published": "",
+      "provider": "tavily"
+    }
+  ],
+  "stageA": {
+    "tldr": "Boiling water for at least one minute effectively kills bacteria, viruses, and protozoa, making it the most reliable emergency water purification method. Chlorine bleach can also be used to disinfect water when boiling is not practical, but it does not remove chemicals or heavy metals.",
+    "tldr_source_ids": [
+      "s1",
+      "s2",
+      "s3",
+      "s4",
+      "s5"
+    ],
+    "claims": [
+      {
+        "id": "c1",
+        "text": "Boiling water for at least one minute kills bacteria, viruses, and protozoa.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3",
+          "s5"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c2",
+        "text": "Boiling water above 6,500 feet should be extended to three minutes to ensure safety.",
+        "source_ids": [
+          "s1",
+          "s2",
+          "s3"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c3",
+        "text": "Adding household bleach (unscented) at a recommended rate of 8 drops per gallon can disinfect water in emergencies.",
+        "source_ids": [
+          "s2",
+          "s4"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c4",
+        "text": "Chlorine bleach does not remove chemicals, metals, or salts from water.",
+        "source_ids": [
+          "s3"
+        ],
+        "importance": 3
+      },
+      {
+        "id": "c5",
+        "text": "Filtering cloudy water before boiling improves safety and clarity.",
+        "source_ids": [
+          "s3",
+          "s5"
+        ],
+        "importance": 2
+      },
+      {
+        "id": "c6",
+        "text": "Chemical treatments like chlorine dioxide can handle Cryptosporidium with sufficient contact time.",
+        "source_ids": [
+          "s1"
+        ],
+        "importance": 2
+      }
+    ],
+    "key_entities": [
+      "boiling",
+      "chlorine bleach",
+      "Cryptosporidium",
+      "water purification",
+      "emergency water treatment"
+    ],
+    "comparison_axes": [
+      "effectiveness",
+      "chemical removal",
+      "speed",
+      "chemical taste",
+      "limitations"
+    ],
+    "steps": [
+      "Filter cloudy water using a cloth or filter to remove sediment.",
+      "Bring water to a rolling boil for at least one minute (or three minutes above 6,500 feet).",
+      "Allow the boiled water to cool and store in a clean, covered container.",
+      "Alternatively, add 8 drops of household bleach per gallon of clear water, mix thoroughly, and let stand for 30 minutes.",
+      "Ensure the water has a slight chlorine odor; if not, repeat the dosage and wait another 15 minutes."
+    ],
+    "used_llm": true,
+    "model": "openai/gpt-4.1-nano",
+    "note": ""
+  }
+}

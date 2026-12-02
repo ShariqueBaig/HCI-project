@@ -170,11 +170,11 @@ export function ResultsView({
       key={`${data.search_id}-${adapted.policy}-${standard ? 'std' : 'adp'}`}
       className="aura-fade-up flex flex-col gap-5"
     >
-      {adaptive && !blinded && (
+      {adaptive && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="flex items-center gap-2" style={{ color: 'var(--aura-muted)' }}>
             {standard ? <LayoutGrid size={15} aria-hidden /> : <Sparkles size={15} aria-hidden />}
-            {standard ? 'Standard View' : `${activeModeMeta.name}`}
+            {standard ? 'Standard View' : (blinded ? 'Tailored view' : `${activeModeMeta.name}`)}
           </span>
           <button
             type="button"

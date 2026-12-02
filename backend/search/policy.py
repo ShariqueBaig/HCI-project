@@ -66,7 +66,7 @@ _POLICIES = {
         'show_sources_inline': False,
         'allowed_widgets': ['AnswerCard', 'GuidedSteps', 'KeyFactsList', 'SourceList', 'BreathingNudge'],
         'proactive': {'clarifiers': False, 'followups': False, 'breathing_nudge': True},
-        'tokens': {'targetScale': 1.26, 'typographyScale': 1.1, 'lineHeight': 1.72, 'accent': 'calm'},
+        'tokens': {'targetScale': 1.26, 'typographyScale': 1.15, 'lineHeight': 1.60, 'accent': 'calm'},
     },
     'fatigued': {
         'label': 'Fatigued',
@@ -79,7 +79,7 @@ _POLICIES = {
         'density': 'sparse',
         'tone': 'warm, low effort',
         'allowed_widgets': ['AnswerCard', 'KeyFactsList', 'GuidedSteps', 'SourceList', 'ReadAloud'],
-        'tokens': {'targetScale': 1.16, 'typographyScale': 1.14, 'lineHeight': 1.82, 'accent': 'calm'},
+        'tokens': {'targetScale': 1.23, 'typographyScale': 1.20, 'lineHeight': 1.65, 'accent': 'calm'},
     },
     'energized': {
         'label': 'Energized',
@@ -93,7 +93,7 @@ _POLICIES = {
         'topology': 'split',
         'allowed_widgets': list(ALL_WIDGETS[:10]),
         'allow_custom_widget': True,
-        'tokens': {'targetScale': 1.04, 'typographyScale': 1.02, 'lineHeight': 1.6, 'accent': 'calm'},
+        'tokens': {'targetScale': 1.04, 'typographyScale': 1.04, 'lineHeight': 1.58, 'accent': 'calm'},
     },
     'disoriented': {
         'label': 'Disoriented',
@@ -106,7 +106,7 @@ _POLICIES = {
         'allowed_widgets': ['QueryTrail', 'AnswerCard', 'GuidedSteps', 'KeyFactsList',
                             'SourceList', 'ClarifierChips', 'FollowUpChips'],
         'proactive': {'clarifiers': True, 'followups': True, 'breathing_nudge': False},
-        'tokens': {'targetScale': 1.1, 'typographyScale': 1.06, 'lineHeight': 1.66, 'accent': 'mild'},
+        'tokens': {'targetScale': 1.1, 'typographyScale': 1.10, 'lineHeight': 1.60, 'accent': 'mild'},
     },
 }
 
@@ -121,10 +121,12 @@ def get_policy(name):
     return p
 
 
-def policy_for(fused_state, condition):
-    """Control (A) is prompt-only: always neutral, whatever the user's state."""
+def policy_for(fused_state, condition, yoked_policy=None):
+    """Control (A) is prompt-only (neutral); Yoked (C3) replays a matched schedule."""
     if condition == 'control' or not fused_state:
         return get_policy('neutral')
+    if condition == 'yoked':
+        return get_policy(yoked_policy or 'overwhelmed')
     return get_policy(fused_state)
 
 

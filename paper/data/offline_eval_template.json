@@ -1,0 +1,551 @@
+{
+ "overall": {
+  "specs": 18,
+  "tasks": 3,
+  "runs": 1,
+  "invariance_rate": 1.0,
+  "ungrounded_removed_total": 0,
+  "specs_needing_repair": 0,
+  "ms_stageA_median": 2.0,
+  "ms_stageB_p50": 0.5,
+  "ms_stageB_p90": 1,
+  "stageA_models": [
+   "None"
+  ],
+  "stageB_models": [
+   "None"
+  ]
+ },
+ "per_policy": {
+  "neutral": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 161,
+   "claims_shown_mean": 6,
+   "widgets_mean": 3,
+   "divergence_mean": 0.0,
+   "topologies": [
+    "stack"
+   ],
+   "ms_stageB_median": 1,
+   "stageB_llm_share": 0.0
+  },
+  "focused": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 161,
+   "claims_shown_mean": 6,
+   "widgets_mean": 3,
+   "divergence_mean": 0.0,
+   "topologies": [
+    "split"
+   ],
+   "ms_stageB_median": 0,
+   "stageB_llm_share": 0.0
+  },
+  "overwhelmed": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 94.7,
+   "claims_shown_mean": 3,
+   "widgets_mean": 4,
+   "divergence_mean": 0.6,
+   "topologies": [
+    "stepper"
+   ],
+   "ms_stageB_median": 1,
+   "stageB_llm_share": 0.0
+  },
+  "fatigued": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 119.7,
+   "claims_shown_mean": 4,
+   "widgets_mean": 4,
+   "divergence_mean": 0.25,
+   "topologies": [
+    "stack"
+   ],
+   "ms_stageB_median": 0,
+   "stageB_llm_share": 0.0
+  },
+  "energized": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 161,
+   "claims_shown_mean": 6,
+   "widgets_mean": 4,
+   "divergence_mean": 0.25,
+   "topologies": [
+    "split"
+   ],
+   "ms_stageB_median": 0,
+   "stageB_llm_share": 0.0
+  },
+  "disoriented": {
+   "n": 3,
+   "invariance_rate": 1.0,
+   "ungrounded_removed_total": 0,
+   "words_mean": 141.7,
+   "claims_shown_mean": 5,
+   "widgets_mean": 4,
+   "divergence_mean": 0.25,
+   "topologies": [
+    "stack"
+   ],
+   "ms_stageB_median": 0,
+   "stageB_llm_share": 0.0
+  }
+ },
+ "rows": [
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "neutral",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "stack",
+   "words": 156,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 3,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "focused",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "split",
+   "words": 156,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 3,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "overwhelmed",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 3,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "GuidedSteps",
+    "BreathingNudge",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stepper",
+   "words": 88,
+   "divergence_vs_neutral": 0.6,
+   "ms_stageA": 3,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "fatigued",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 4,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "ReadAloud",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 109,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 3,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "energized",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "FacetChips",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "split",
+   "words": 156,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 3,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-does-caffeine-affect-sleep",
+   "policy": "disoriented",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 5,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "QueryTrail",
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 137,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 3,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "neutral",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "stack",
+   "words": 144,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 1,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "focused",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "split",
+   "words": 144,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 1,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "overwhelmed",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 3,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "GuidedSteps",
+    "BreathingNudge",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stepper",
+   "words": 70,
+   "divergence_vs_neutral": 0.6,
+   "ms_stageA": 1,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "fatigued",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 4,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "ReadAloud",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 105,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 1,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "energized",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "FacetChips",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "split",
+   "words": 144,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 1,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "how-to-start-composting-at-home",
+   "policy": "disoriented",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 5,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "QueryTrail",
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 131,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 1,
+   "ms_stageB": 0
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "neutral",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "stack",
+   "words": 183,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "focused",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 3,
+   "topology": "split",
+   "words": 183,
+   "divergence_vs_neutral": 0.0,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "overwhelmed",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 3,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "GuidedSteps",
+    "BreathingNudge",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stepper",
+   "words": 126,
+   "divergence_vs_neutral": 0.6,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "fatigued",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 4,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "ReadAloud",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 145,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "energized",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 6,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "AnswerCard",
+    "FacetChips",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "split",
+   "words": 183,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  },
+  {
+   "run": 0,
+   "task": "solid-state-drive-vs-hard-disk-drive",
+   "policy": "disoriented",
+   "stageA_llm": false,
+   "stageA_model": null,
+   "stageB_source": "template",
+   "stageB_model": null,
+   "n_claims": 6,
+   "claims_shown": 5,
+   "invariant": true,
+   "ungrounded_removed": 0,
+   "widgets": [
+    "QueryTrail",
+    "AnswerCard",
+    "KeyFactsList",
+    "SourceList"
+   ],
+   "n_widgets": 4,
+   "topology": "stack",
+   "words": 157,
+   "divergence_vs_neutral": 0.25,
+   "ms_stageA": 2,
+   "ms_stageB": 1
+  }
+ ]
+}
