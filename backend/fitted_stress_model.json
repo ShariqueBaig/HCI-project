@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "created": "2026-12-03T21:51:49",
+  "source": "Aura UI induced-stress pilot, 7 sessions (4 intervention, 3 control)",
+  "notes": "Coefficients fitted on 30 s windows stepping every 5 s. Stress label = timed, pressure or verification phase. Inputs are z-scored against the pooled baseline phase, which is a natural-cadence reference, not an ability test. Typing weight is dropped when a window contains no keystrokes.",
+  "features": {
+    "mouse_live": [
+      "dist_s_diag",
+      "click_rate"
+    ],
+    "mouse_extended": [
+      "dist_s_diag",
+      "click_rate",
+      "v_med",
+      "reversals_s",
+      "jerk_mean",
+      "path_eff",
+      "idle_frac"
+    ],
+    "typing": [
+      "kps",
+      "err_rate",
+      "dwell_mean",
+      "flight_cov",
+      "pause_rate"
+    ]
+  },
+  "standardisation": {
+    "mouse_live": {
+      "mu": [
+        0.01086,
+        0.15126,
+        912.93213,
+        0.04885,
+        864066.98196,
+        0.65661,
+        0.91092
+      ],
+      "sd": [
+        0.00895,
+        0.763,
+        551.74209,
+        0.04342,
+        394136.9078,
+        0.27128,
+        0.06474
+      ]
+    },
+    "mouse_extended": {
+      "mu": [
+        0.01086,
+        0.15126,
+        912.93213,
+        0.04885,
+        864066.98196,
+        0.65661,
+        0.91092
+      ],
+      "sd": [
+        0.00895,
+        0.763,
+        551.74209,
+        0.04342,
+        394136.9078,
+        0.27128,
+        0.06474
+      ]
+    },
+    "typing": {
+      "mu": [
+        4.27563,
+        0.04511,
+        0.13006,
+        1.27913,
+        0.00836
+      ],
+      "sd": [
+        1.42926,
+        0.04051,
+        0.02821,
+        0.27385,
+        0.01889
+      ]
+    }
+  },
+  "models": {
+    "live": {
+      "mouse": {
+        "features": [
+          "dist_s_diag",
+          "click_rate"
+        ],
+        "w": [
+          0.0288,
+          0.0313,
+          -0.1142,
+          0.3879,
+          -0.2183,
+          0.0042,
+          -0.2748
+        ],
+        "b": -1.6066,
+        "mu": [
+          0.01086,
+          0.15126,
+          912.93213,
+          0.04885,
+          864066.98196,
+          0.65661,
+          0.91092
+        ],
+        "sd": [
+          0.00895,
+          0.763,
+          551.74209,
+          0.04342,
+          394136.9078,
+          0.27128,
+          0.06474
+        ]
+      },
+      "typing": {
+        "features": [
+          "kps",
+          "err_rate",
+          "dwell_mean",
+          "flight_cov",
+          "pause_rate"
+        ],
+        "w": [
+          -0.6353,
+          -0.0533,
+          0.232,
+          -0.6716,
+          0.3519
+        ],
+        "b": -3.9159,
+        "mu": [
+          4.27563,
+          0.04511,
+          0.13006,
+          1.27913,
+          0.00836
+        ],
+        "sd": [
+          1.42926,
+          0.04051,
+          0.02821,
+          0.27385,
+          0.01889
+        ]
+      },
+      "fusion": {
+        "w_mouse": 1.0,
+        "w_typing": 0.6
+      }
+    },
+    "extended": {
+      "mouse": {
+        "features": [
+          "dist_s_diag",
+          "click_rate",
+          "v_med",
+          "reversals_s",
+          "jerk_mean",
+          "path_eff",
+          "idle_frac"
+        ],
+        "w": [
+          0.0288,
+          0.0313,
+          -0.1142,
+          0.3879,
+          -0.2183,
+          0.0042,
+          -0.2748
+        ],
+        "b": -1.6066,
+        "mu": [
+          0.01086,
+          0.15126,
+          912.93213,
+          0.04885,
+          864066.98196,
+          0.65661,
+          0.91092
+        ],
+        "sd": [
+          0.00895,
+          0.763,
+          551.74209,
+          0.04342,
+          394136.9078,
+          0.27128,
+          0.06474
+        ]
+      },
+      "typing": {
+        "features": [
+          "kps",
+          "err_rate",
+          "dwell_mean",
+          "flight_cov",
+          "pause_rate"
+        ],
+        "w": [
+          -0.6353,
+          -0.0533,
+          0.232,
+          -0.6716,
+          0.3519
+        ],
+        "b": -3.9159,
+        "mu": [
+          4.27563,
+          0.04511,
+          0.13006,
+          1.27913,
+          0.00836
+        ],
+        "sd": [
+          1.42926,
+          0.04051,
+          0.02821,
+          0.27385,
+          0.01889
+        ]
+      },
+      "fusion": {
+        "w_mouse": 1.0,
+        "w_typing": 0.6
+      }
+    }
+  },
+  "validation": {
+    "live_fused_auc": 0.8541704829944434,
+    "extended_fused_auc": 0.8843652683641693,
+    "placeholder_auc": 0.2455462506492678,
+    "typing_branch_auc": 0.9472868217054263,
+    "mouse_extended_branch_auc": 0.6840700957102527,
+    "matched_mouse_auc": 0.6532070549537798,
+    "matched_typing_auc": 0.9904330963154493,
+    "windows": 941
+  },
+  "abstain": {
+    "min_confidence": 0.35
+  },
+  "tiers": {
+    "mild": 30,
+    "elevated": 60
+  }
+}
