@@ -38,3 +38,11 @@ build_check/
 even though it lives under a data/ folder.
 !Phase_2_Submission/data/
 !Phase_2_Submission/data/*.csv
+
+# The Phase 3 cleaned dataset is likewise de-identified submission output.
+!Phase_3_Submission/data/
+!Phase_3_Submission/data/*.csv
+!Phase_3_Submission/data/*.xlsx
+
+# Excel lock files
+~$*
