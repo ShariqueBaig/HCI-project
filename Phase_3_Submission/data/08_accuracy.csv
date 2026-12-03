@@ -1,0 +1,15 @@
+participant_id,mode,phase,answered,correct,accuracy_pct
+P-001,B,timed,6,4,66.7
+P-001,B,pressure,6,6,100.0
+P-002,A,timed,6,2,33.3
+P-002,A,pressure,6,4,66.7
+P-003,B,timed,6,5,83.3
+P-003,B,pressure,6,6,100.0
+P-004,A,timed,6,5,83.3
+P-004,A,pressure,6,6,100.0
+P-005,B,timed,6,6,100.0
+P-005,B,pressure,6,6,100.0
+P-006,A,timed,6,2,33.3
+P-006,A,pressure,0,,
+P-007,B,timed,6,6,100.0
+P-007,B,pressure,6,5,83.3

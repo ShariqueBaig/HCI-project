@@ -1,0 +1,8 @@
+participant_id,mode,mode_label,started_local,duration_s,duration_min,active_seconds,time_used_pct,tick_offset_s,ticks_logged,baseline_chars_typed,keypresses,backspaces,mouse_moves,mouse_clicks,timed_correct,timed_answered,pressure_correct,pressure_answered,verification_codes_ok,interruptions_shown,survey_stress_0_10,survey_difficulty_0_10,survey_focus_0_10,survey_feedback,flag_incomplete,flag_note
+P-001,B,Intervention (B),2026-12-03 11:13:41,668,11.1,667.7,55.6,6.36,1980,931,1085,35,731,36,4,6,6,6,2,2,2,3,8,,,
+P-002,A,Control (A),2026-12-03 11:51:07,847,14.1,847.1,70.6,6.33,2512,665,848,66,1667,39,2,6,4,6,2,2,4,5,6,,,
+P-003,B,Intervention (B),2026-12-03 12:10:12,448,7.5,447.9,37.3,4.75,1332,892,1093,35,587,33,5,6,6,6,2,0,1,2,8,,,
+P-004,A,Control (A),2026-12-03 12:27:02,599,10.0,599.0,49.9,7.53,1782,827,1116,51,540,53,5,6,6,6,2,1,5,4,6,,,
+P-005,B,Intervention (B),2026-12-03 13:38:02,616,10.3,616.1,51.3,4.99,1831,761,1066,56,650,43,6,6,6,6,2,2,7,2,7,,,
+P-006,A,Control (A),2026-12-03 17:02:59,1137,18.9,1137.3,94.8,7.98,3364,353,511,9,624,22,2,6,,0,2,12,3,3,5,,pressure block answered 0 of 6,excluded from pressure accuracy; retained elsewhere
+P-007,B,Intervention (B),2026-12-03 17:42:31,581,9.7,581.0,48.4,4.14,1728,467,771,89,946,39,6,6,5,6,2,2,4,4,3,,,

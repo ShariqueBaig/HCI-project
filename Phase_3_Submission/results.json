@@ -1,0 +1,1035 @@
+{
+  "dataset": {
+    "sessions": 7,
+    "arms": {
+      "A": 3,
+      "B": 4
+    },
+    "participants": [
+      "P-001",
+      "P-002",
+      "P-003",
+      "P-004",
+      "P-005",
+      "P-006",
+      "P-007"
+    ],
+    "phase_rows": 42,
+    "tick_rows": 15040,
+    "window_count": 941,
+    "tick_offsets_s": {
+      "P-001": 6.36,
+      "P-002": 6.33,
+      "P-003": 4.75,
+      "P-004": 7.53,
+      "P-005": 4.99,
+      "P-006": 7.98,
+      "P-007": 4.14
+    },
+    "mean_time_used_pct": 56.7
+  },
+  "phase_summary": [
+    {
+      "phase": "baseline",
+      "phase_name": "Baseline Typing",
+      "n": 7,
+      "duration_mean_s": 180.0,
+      "keys_per_min": 257.177,
+      "backspace_pct": 4.413,
+      "iki_med": 0.157,
+      "pause_rate": 0.007,
+      "v_med": 828.083,
+      "reversals_s": 0.019,
+      "jerk_mean": 1055703.328,
+      "path_eff": 0.856,
+      "click_rate": 0.714,
+      "idle_frac": 0.967,
+      "score_mean": 10.672,
+      "score_max": 47.435,
+      "score_mean_mode_A": 11.734,
+      "score_mean_mode_B": 9.875
+    },
+    {
+      "phase": "reading",
+      "phase_name": "Reading Comprehension",
+      "n": 7,
+      "duration_mean_s": 189.9,
+      "keys_per_min": 39.721,
+      "backspace_pct": 12.003,
+      "iki_med": 0.159,
+      "pause_rate": 0.032,
+      "v_med": 250.452,
+      "reversals_s": 0.125,
+      "jerk_mean": 490824.308,
+      "path_eff": 0.835,
+      "click_rate": 3.43,
+      "idle_frac": 0.809,
+      "score_mean": 3.073,
+      "score_max": 44.894,
+      "score_mean_mode_A": 2.707,
+      "score_mean_mode_B": 3.348
+    },
+    {
+      "phase": "timed",
+      "phase_name": "Timed Assessment",
+      "n": 7,
+      "duration_mean_s": 127.6,
+      "keys_per_min": null,
+      "backspace_pct": null,
+      "iki_med": null,
+      "pause_rate": null,
+      "v_med": 238.863,
+      "reversals_s": 0.266,
+      "jerk_mean": 373185.925,
+      "path_eff": 0.829,
+      "click_rate": 4.156,
+      "idle_frac": 0.646,
+      "score_mean": 0.2,
+      "score_max": 7.965,
+      "score_mean_mode_A": 0.439,
+      "score_mean_mode_B": 0.021
+    },
+    {
+      "phase": "pressure",
+      "phase_name": "Performance Pressure",
+      "n": 7,
+      "duration_mean_s": 103.9,
+      "keys_per_min": null,
+      "backspace_pct": null,
+      "iki_med": null,
+      "pause_rate": null,
+      "v_med": 229.543,
+      "reversals_s": 0.33,
+      "jerk_mean": 427399.657,
+      "path_eff": 0.792,
+      "click_rate": 5.374,
+      "idle_frac": 0.569,
+      "score_mean": 0.0,
+      "score_max": 0.0,
+      "score_mean_mode_A": 0.0,
+      "score_mean_mode_B": 0.0
+    },
+    {
+      "phase": "frustration",
+      "phase_name": "Session Verification",
+      "n": 7,
+      "duration_mean_s": 75.9,
+      "keys_per_min": 45.84,
+      "backspace_pct": 2.313,
+      "iki_med": 0.499,
+      "pause_rate": 0.104,
+      "v_med": 364.865,
+      "reversals_s": 0.223,
+      "jerk_mean": 739686.499,
+      "path_eff": 0.786,
+      "click_rate": 7.738,
+      "idle_frac": 0.706,
+      "score_mean": 6.214,
+      "score_max": 28.055,
+      "score_mean_mode_A": 7.015,
+      "score_mean_mode_B": 5.613
+    },
+    {
+      "phase": "recovery",
+      "phase_name": "Recovery and Feedback",
+      "n": 7,
+      "duration_mean_s": 22.1,
+      "keys_per_min": null,
+      "backspace_pct": null,
+      "iki_med": null,
+      "pause_rate": null,
+      "v_med": 234.587,
+      "reversals_s": 0.63,
+      "jerk_mean": 446677.352,
+      "path_eff": 0.776,
+      "click_rate": 18.675,
+      "idle_frac": 0.191,
+      "score_mean": 0.005,
+      "score_max": 0.034,
+      "score_mean_mode_A": 0.0,
+      "score_mean_mode_B": 0.008
+    }
+  ],
+  "score_pivot": [
+    {
+      "participant_id": "P-001",
+      "mode": "B",
+      "baseline": 4.325,
+      "reading": 1.34,
+      "timed": 0.083,
+      "pressure": 0.0,
+      "frustration": 14.314,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "P-002",
+      "mode": "A",
+      "baseline": 13.094,
+      "reading": 2.264,
+      "timed": 1.316,
+      "pressure": 0.0,
+      "frustration": 3.205,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "P-003",
+      "mode": "B",
+      "baseline": 11.149,
+      "reading": 2.554,
+      "timed": 0.002,
+      "pressure": 0.0,
+      "frustration": 0.025,
+      "recovery": 0.033
+    },
+    {
+      "participant_id": "P-004",
+      "mode": "A",
+      "baseline": 13.567,
+      "reading": 5.364,
+      "timed": 0.0,
+      "pressure": 0.0,
+      "frustration": 16.147,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "P-005",
+      "mode": "B",
+      "baseline": 13.01,
+      "reading": 5.527,
+      "timed": 0.0,
+      "pressure": 0.0,
+      "frustration": 5.657,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "P-006",
+      "mode": "A",
+      "baseline": 8.541,
+      "reading": 0.492,
+      "timed": 0.0,
+      "pressure": 0.0,
+      "frustration": 1.694,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "P-007",
+      "mode": "B",
+      "baseline": 11.016,
+      "reading": 3.97,
+      "timed": 0.0,
+      "pressure": 0.0,
+      "frustration": 2.456,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "ALL",
+      "mode": "pooled",
+      "baseline": 10.67,
+      "reading": 3.07,
+      "timed": 0.2,
+      "pressure": 0.0,
+      "frustration": 6.21,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "mode_A",
+      "mode": "A",
+      "baseline": 11.73,
+      "reading": 2.71,
+      "timed": 0.44,
+      "pressure": 0.0,
+      "frustration": 7.02,
+      "recovery": 0.0
+    },
+    {
+      "participant_id": "mode_B",
+      "mode": "B",
+      "baseline": 9.88,
+      "reading": 3.35,
+      "timed": 0.02,
+      "pressure": 0.0,
+      "frustration": 5.61,
+      "recovery": 0.01
+    }
+  ],
+  "accuracy": [
+    {
+      "participant_id": "P-001",
+      "mode": "B",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 4,
+      "accuracy_pct": 66.7
+    },
+    {
+      "participant_id": "P-001",
+      "mode": "B",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-002",
+      "mode": "A",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 2,
+      "accuracy_pct": 33.3
+    },
+    {
+      "participant_id": "P-002",
+      "mode": "A",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 4,
+      "accuracy_pct": 66.7
+    },
+    {
+      "participant_id": "P-003",
+      "mode": "B",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 5,
+      "accuracy_pct": 83.3
+    },
+    {
+      "participant_id": "P-003",
+      "mode": "B",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-004",
+      "mode": "A",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 5,
+      "accuracy_pct": 83.3
+    },
+    {
+      "participant_id": "P-004",
+      "mode": "A",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-005",
+      "mode": "B",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-005",
+      "mode": "B",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-006",
+      "mode": "A",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 2,
+      "accuracy_pct": 33.3
+    },
+    {
+      "participant_id": "P-006",
+      "mode": "A",
+      "phase": "pressure",
+      "answered": 0,
+      "correct": null,
+      "accuracy_pct": null
+    },
+    {
+      "participant_id": "P-007",
+      "mode": "B",
+      "phase": "timed",
+      "answered": 6,
+      "correct": 6,
+      "accuracy_pct": 100.0
+    },
+    {
+      "participant_id": "P-007",
+      "mode": "B",
+      "phase": "pressure",
+      "answered": 6,
+      "correct": 5,
+      "accuracy_pct": 83.3
+    }
+  ],
+  "correlations": [
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Keys/min",
+      "n": 21,
+      "spearman_r": 0.66,
+      "pearson_r": 0.581,
+      "permutation_p": 0.001
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Backspace %",
+      "n": 21,
+      "spearman_r": 0.307,
+      "pearson_r": -0.131,
+      "permutation_p": 0.178
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Median inter-key (s)",
+      "n": 21,
+      "spearman_r": -0.216,
+      "pearson_r": -0.239,
+      "permutation_p": 0.3579
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Pause rate",
+      "n": 21,
+      "spearman_r": -0.272,
+      "pearson_r": -0.284,
+      "permutation_p": 0.2387
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Mean dwell (ms)",
+      "n": 21,
+      "spearman_r": 0.016,
+      "pearson_r": 0.134,
+      "permutation_p": 0.946
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 41,
+      "spearman_r": 0.566,
+      "pearson_r": 0.62,
+      "permutation_p": 0.0005
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Direction reversals/s",
+      "n": 41,
+      "spearman_r": -0.609,
+      "pearson_r": -0.443,
+      "permutation_p": 0.0002
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Jerk",
+      "n": 41,
+      "spearman_r": 0.526,
+      "pearson_r": 0.485,
+      "permutation_p": 0.0015
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Path efficiency",
+      "n": 41,
+      "spearman_r": 0.15,
+      "pearson_r": 0.082,
+      "permutation_p": 0.3404
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Clicks/min",
+      "n": 42,
+      "spearman_r": -0.348,
+      "pearson_r": -0.275,
+      "permutation_p": 0.028
+    },
+    {
+      "variable_a": "Placeholder score",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": 0.614,
+      "pearson_r": 0.473,
+      "permutation_p": 0.0005
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Backspace %",
+      "n": 21,
+      "spearman_r": 0.132,
+      "pearson_r": -0.167,
+      "permutation_p": 0.5671
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Median inter-key (s)",
+      "n": 21,
+      "spearman_r": -0.419,
+      "pearson_r": -0.348,
+      "permutation_p": 0.0545
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Pause rate",
+      "n": 21,
+      "spearman_r": -0.598,
+      "pearson_r": -0.536,
+      "permutation_p": 0.0035
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Mean dwell (ms)",
+      "n": 21,
+      "spearman_r": -0.39,
+      "pearson_r": -0.307,
+      "permutation_p": 0.0832
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 21,
+      "spearman_r": 0.5,
+      "pearson_r": 0.706,
+      "permutation_p": 0.0232
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Direction reversals/s",
+      "n": 21,
+      "spearman_r": -0.437,
+      "pearson_r": -0.505,
+      "permutation_p": 0.0547
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Jerk",
+      "n": 21,
+      "spearman_r": 0.462,
+      "pearson_r": 0.423,
+      "permutation_p": 0.0387
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Path efficiency",
+      "n": 21,
+      "spearman_r": -0.001,
+      "pearson_r": 0.13,
+      "permutation_p": 0.998
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Clicks/min",
+      "n": 21,
+      "spearman_r": -0.509,
+      "pearson_r": -0.52,
+      "permutation_p": 0.0205
+    },
+    {
+      "variable_a": "Keys/min",
+      "variable_b": "Idle fraction",
+      "n": 21,
+      "spearman_r": 0.441,
+      "pearson_r": 0.57,
+      "permutation_p": 0.053
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Median inter-key (s)",
+      "n": 21,
+      "spearman_r": -0.112,
+      "pearson_r": -0.154,
+      "permutation_p": 0.6238
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Pause rate",
+      "n": 21,
+      "spearman_r": -0.395,
+      "pearson_r": -0.289,
+      "permutation_p": 0.0802
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Mean dwell (ms)",
+      "n": 21,
+      "spearman_r": -0.34,
+      "pearson_r": -0.293,
+      "permutation_p": 0.133
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 21,
+      "spearman_r": 0.074,
+      "pearson_r": -0.124,
+      "permutation_p": 0.7591
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Direction reversals/s",
+      "n": 21,
+      "spearman_r": -0.11,
+      "pearson_r": -0.069,
+      "permutation_p": 0.6348
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Jerk",
+      "n": 21,
+      "spearman_r": -0.058,
+      "pearson_r": -0.06,
+      "permutation_p": 0.8085
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Path efficiency",
+      "n": 21,
+      "spearman_r": -0.038,
+      "pearson_r": 0.014,
+      "permutation_p": 0.8633
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Clicks/min",
+      "n": 21,
+      "spearman_r": -0.06,
+      "pearson_r": -0.117,
+      "permutation_p": 0.7983
+    },
+    {
+      "variable_a": "Backspace %",
+      "variable_b": "Idle fraction",
+      "n": 21,
+      "spearman_r": 0.044,
+      "pearson_r": 0.02,
+      "permutation_p": 0.848
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Pause rate",
+      "n": 21,
+      "spearman_r": 0.683,
+      "pearson_r": 0.906,
+      "permutation_p": 0.0005
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Mean dwell (ms)",
+      "n": 21,
+      "spearman_r": 0.194,
+      "pearson_r": -0.083,
+      "permutation_p": 0.3969
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 21,
+      "spearman_r": 0.087,
+      "pearson_r": -0.032,
+      "permutation_p": 0.7026
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Direction reversals/s",
+      "n": 21,
+      "spearman_r": 0.538,
+      "pearson_r": 0.434,
+      "permutation_p": 0.0105
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Jerk",
+      "n": 21,
+      "spearman_r": 0.038,
+      "pearson_r": -0.002,
+      "permutation_p": 0.8718
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Path efficiency",
+      "n": 21,
+      "spearman_r": 0.078,
+      "pearson_r": -0.454,
+      "permutation_p": 0.7291
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Clicks/min",
+      "n": 21,
+      "spearman_r": 0.494,
+      "pearson_r": 0.636,
+      "permutation_p": 0.0202
+    },
+    {
+      "variable_a": "Median inter-key (s)",
+      "variable_b": "Idle fraction",
+      "n": 21,
+      "spearman_r": -0.536,
+      "pearson_r": -0.517,
+      "permutation_p": 0.0105
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Mean dwell (ms)",
+      "n": 21,
+      "spearman_r": 0.392,
+      "pearson_r": 0.194,
+      "permutation_p": 0.081
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 21,
+      "spearman_r": -0.277,
+      "pearson_r": -0.17,
+      "permutation_p": 0.2327
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Direction reversals/s",
+      "n": 21,
+      "spearman_r": 0.672,
+      "pearson_r": 0.511,
+      "permutation_p": 0.0012
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Jerk",
+      "n": 21,
+      "spearman_r": -0.32,
+      "pearson_r": -0.145,
+      "permutation_p": 0.1597
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Path efficiency",
+      "n": 21,
+      "spearman_r": -0.17,
+      "pearson_r": -0.458,
+      "permutation_p": 0.4729
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Clicks/min",
+      "n": 21,
+      "spearman_r": 0.696,
+      "pearson_r": 0.629,
+      "permutation_p": 0.0007
+    },
+    {
+      "variable_a": "Pause rate",
+      "variable_b": "Idle fraction",
+      "n": 21,
+      "spearman_r": -0.65,
+      "pearson_r": -0.557,
+      "permutation_p": 0.0015
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Mouse speed (px/s)",
+      "n": 21,
+      "spearman_r": -0.073,
+      "pearson_r": -0.223,
+      "permutation_p": 0.7468
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Direction reversals/s",
+      "n": 21,
+      "spearman_r": 0.066,
+      "pearson_r": 0.142,
+      "permutation_p": 0.7571
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Jerk",
+      "n": 21,
+      "spearman_r": -0.305,
+      "pearson_r": -0.219,
+      "permutation_p": 0.1775
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Path efficiency",
+      "n": 21,
+      "spearman_r": 0.284,
+      "pearson_r": 0.144,
+      "permutation_p": 0.2277
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Clicks/min",
+      "n": 21,
+      "spearman_r": 0.191,
+      "pearson_r": 0.194,
+      "permutation_p": 0.3944
+    },
+    {
+      "variable_a": "Mean dwell (ms)",
+      "variable_b": "Idle fraction",
+      "n": 21,
+      "spearman_r": -0.174,
+      "pearson_r": -0.198,
+      "permutation_p": 0.4346
+    },
+    {
+      "variable_a": "Mouse speed (px/s)",
+      "variable_b": "Direction reversals/s",
+      "n": 41,
+      "spearman_r": -0.333,
+      "pearson_r": -0.332,
+      "permutation_p": 0.0355
+    },
+    {
+      "variable_a": "Mouse speed (px/s)",
+      "variable_b": "Jerk",
+      "n": 41,
+      "spearman_r": 0.694,
+      "pearson_r": 0.735,
+      "permutation_p": 0.0002
+    },
+    {
+      "variable_a": "Mouse speed (px/s)",
+      "variable_b": "Path efficiency",
+      "n": 41,
+      "spearman_r": 0.215,
+      "pearson_r": 0.136,
+      "permutation_p": 0.168
+    },
+    {
+      "variable_a": "Mouse speed (px/s)",
+      "variable_b": "Clicks/min",
+      "n": 41,
+      "spearman_r": -0.214,
+      "pearson_r": -0.231,
+      "permutation_p": 0.182
+    },
+    {
+      "variable_a": "Mouse speed (px/s)",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": 0.34,
+      "pearson_r": 0.372,
+      "permutation_p": 0.032
+    },
+    {
+      "variable_a": "Direction reversals/s",
+      "variable_b": "Jerk",
+      "n": 41,
+      "spearman_r": -0.183,
+      "pearson_r": -0.146,
+      "permutation_p": 0.2722
+    },
+    {
+      "variable_a": "Direction reversals/s",
+      "variable_b": "Path efficiency",
+      "n": 41,
+      "spearman_r": -0.475,
+      "pearson_r": -0.399,
+      "permutation_p": 0.0017
+    },
+    {
+      "variable_a": "Direction reversals/s",
+      "variable_b": "Clicks/min",
+      "n": 41,
+      "spearman_r": 0.759,
+      "pearson_r": 0.829,
+      "permutation_p": 0.0002
+    },
+    {
+      "variable_a": "Direction reversals/s",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": -0.924,
+      "pearson_r": -0.89,
+      "permutation_p": 0.0002
+    },
+    {
+      "variable_a": "Jerk",
+      "variable_b": "Path efficiency",
+      "n": 41,
+      "spearman_r": 0.054,
+      "pearson_r": 0.187,
+      "permutation_p": 0.7313
+    },
+    {
+      "variable_a": "Jerk",
+      "variable_b": "Clicks/min",
+      "n": 41,
+      "spearman_r": -0.16,
+      "pearson_r": -0.145,
+      "permutation_p": 0.3079
+    },
+    {
+      "variable_a": "Jerk",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": 0.278,
+      "pearson_r": 0.267,
+      "permutation_p": 0.0797
+    },
+    {
+      "variable_a": "Path efficiency",
+      "variable_b": "Clicks/min",
+      "n": 41,
+      "spearman_r": -0.228,
+      "pearson_r": -0.175,
+      "permutation_p": 0.149
+    },
+    {
+      "variable_a": "Path efficiency",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": 0.348,
+      "pearson_r": 0.251,
+      "permutation_p": 0.0285
+    },
+    {
+      "variable_a": "Clicks/min",
+      "variable_b": "Idle fraction",
+      "n": 41,
+      "spearman_r": -0.826,
+      "pearson_r": -0.878,
+      "permutation_p": 0.0002
+    }
+  ],
+  "survey": [
+    {
+      "stress": 2,
+      "difficulty": 3,
+      "focus": 8
+    },
+    {
+      "stress": 4,
+      "difficulty": 5,
+      "focus": 6
+    },
+    {
+      "stress": 1,
+      "difficulty": 2,
+      "focus": 8
+    },
+    {
+      "stress": 5,
+      "difficulty": 4,
+      "focus": 6
+    },
+    {
+      "stress": 7,
+      "difficulty": 2,
+      "focus": 7
+    },
+    {
+      "stress": 3,
+      "difficulty": 3,
+      "focus": 5
+    },
+    {
+      "stress": 4,
+      "difficulty": 4,
+      "focus": 3
+    }
+  ],
+  "model": {
+    "live_fused_auc": 0.8541704829944434,
+    "extended_fused_auc": 0.8843652683641693,
+    "placeholder_auc": 0.2455462506492678,
+    "typing_branch_auc": 0.9472868217054263,
+    "mouse_extended_branch_auc": 0.6840700957102527,
+    "matched_mouse_auc": 0.6532070549537798,
+    "matched_typing_auc": 0.9904330963154493,
+    "windows": 941
+  },
+  "model_coverage": {
+    "mouse_live": 497,
+    "mouse_extended": 497,
+    "typing": 416
+  },
+  "predicted_by_phase": {
+    "baseline": {
+      "windows": 238,
+      "placeholder": 10.9,
+      "fitted_live": 7.7,
+      "fitted_extended": 7.3
+    },
+    "reading": {
+      "windows": 264,
+      "placeholder": 2.9,
+      "fitted_live": 33.9,
+      "fitted_extended": 53.2
+    },
+    "timed": {
+      "windows": 177,
+      "placeholder": 0.3,
+      "fitted_live": 46.3,
+      "fitted_extended": 78.0
+    },
+    "pressure": {
+      "windows": 147,
+      "placeholder": 0.3,
+      "fitted_live": 44.2,
+      "fitted_extended": 84.1
+    },
+    "frustration": {
+      "windows": 103,
+      "placeholder": 4.0,
+      "fitted_live": 52.6,
+      "fitted_extended": 76.6
+    },
+    "recovery": {
+      "windows": 12,
+      "placeholder": 0.0,
+      "fitted_live": 75.0,
+      "fitted_extended": 96.8
+    }
+  },
+  "fold_auc": {
+    "P-001": 0.576,
+    "P-002": 0.636,
+    "P-003": 0.651,
+    "P-004": 0.714,
+    "P-005": 0.757,
+    "P-006": 0.646,
+    "P-007": 0.492
+  },
+  "figures": [
+    "figures/f1_protocol_adherence.png",
+    "figures/f2_behaviour_by_phase.png",
+    "figures/f3_mouse_phase_map.png",
+    "figures/f4_correlation_heatmap.png",
+    "figures/f5_selfreport_vs_behaviour.png",
+    "figures/f6_score_timelines.png",
+    "figures/f7_accuracy_slope.png",
+    "figures/f8_model_validation.png"
+  ],
+  "cards": [
+    {
+      "label": "Sessions analysed",
+      "value": "7",
+      "note": "4 intervention, 3 control"
+    },
+    {
+      "label": "Keystrokes in timer sections",
+      "value": "0",
+      "note": "button-only answers by design"
+    },
+    {
+      "label": "Placeholder AUC",
+      "value": "0.25",
+      "note": "typing-volume heuristic"
+    },
+    {
+      "label": "Fitted AUC (live)",
+      "value": "0.85",
+      "note": "leave-one-participant-out"
+    },
+    {
+      "label": "Fitted AUC (extended)",
+      "value": "0.88",
+      "note": "adds pointer kinematics"
+    }
+  ]
+}
