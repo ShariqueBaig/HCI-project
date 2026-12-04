@@ -10,6 +10,14 @@ Aura UI is a privacy-preserving desktop ambient computing assistant and state-aw
 
 ---
 
+## Status and Evidence
+
+Built and tested (187 tests). The generative-UI layer is measured: in an offline benchmark an LLM drifted from the cited facts in 14 of 36 layouts and the grounding validator caught all 14. A 7-person pilot (3 Dec 2026) showed our first stress score was wrong on real people (AUC 0.25) and pointed to hesitation and correction, not speed, as the signal. A data-fitted detector is available behind `model_mode: "fitted"` but is **not yet validated**, and the benefit of adaptive layouts has not been tested. The default remains the original formula.
+
+See **[Project Status](docs/PROJECT_STATUS.md)** for the full picture and **[Pilot Audit](docs/PILOT_AUDIT.md)** for the evidence and caveats.
+
+---
+
 ## Key Capabilities
 
 ### 1. Unified Calm-Technology Shell (`run.py`, `backend/daemon_controller.py`)
@@ -100,12 +108,25 @@ python build_exe.py   # -> dist/AuraUI.exe
 
 ### Run Test Suite
 ```bash
-python -m unittest discover -s tests -q
+python -m pytest tests -q
+```
+The stress-model tests are pytest-style (`pytest` is in `requirements.txt`).
+
+### Reproduce the Pilot Analysis
+```bash
+python experiments/audit_pilot_validity.py                    # validity audit, committed data only
+python experiments/train_stress_model.py --from-windows --dry-run   # preview a refit of the fitted model
 ```
 
 ---
 
 ## Documentation
+- **[Project Status](docs/PROJECT_STATUS.md):** Where we stand: what is built, what was measured, what we can and cannot claim, and open work.
+- **[Pilot Audit](docs/PILOT_AUDIT.md):** Independent audit of the Phase 3 pilot, the defects found and fixed in the fitted stress model, and the way forward.
+- **[Presentation Brief](docs/PRESENTATION_BRIEF.md):** Pitch, novelty, slide outline and likely questions.
+- **[Study Design Rationale](docs/STUDY_DESIGN_RATIONALE.md)** and **[Evidence Matrix](docs/EVIDENCE_MATRIX.md):** Why the pilot and each UI behaviour are designed as they are.
+- **[Experiment Execution Playbook](docs/EXPERIMENT_EXECUTION_PLAYBOOK.md):** Steps to run the next study.
+- **Submissions:** `Phase_1_Submission/` (proposal), `Phase_2_Submission/` (synthetic replay), `Phase_3_Submission/` (pilot report, read with its errata), `paper/` (CHI draft).
 - **[Tester Notes](docs/TESTER_NOTES.md):** Quick-start participant & tester guide.
 - **[Human Testing & Experimental Framework](docs/TESTING_FRAMEWORK.md):** A/B protocol, NASA-TLX / SUS, SHA-256 audit, CSV exports, and analysis playbook.
 - **[Aura Search Study Protocol](docs/AURA_SEARCH_STUDY_PROTOCOL.md):** Search-specific 2×2 protocol, ablations, and logged schema.
