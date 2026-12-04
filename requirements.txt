@@ -7,3 +7,8 @@ pycaw; sys_platform == "win32"
 pyinstaller
 fastapi
 uvicorn
+
+# Analysis and tests (Phase 3 study analysis: experiments/analyze_study_sessions.py)
+matplotlib
+openpyxl
+pytest

@@ -1,0 +1,67 @@
+variable_a,variable_b,n,spearman_r,pearson_r,permutation_p
+Placeholder score,Keys/min,21,0.66,0.581,0.001
+Placeholder score,Backspace %,21,0.307,-0.131,0.178
+Placeholder score,Median inter-key (s),21,-0.216,-0.239,0.3579
+Placeholder score,Pause rate,21,-0.272,-0.284,0.2387
+Placeholder score,Mean dwell (ms),21,0.016,0.134,0.946
+Placeholder score,Mouse speed (px/s),41,0.566,0.62,0.0005
+Placeholder score,Direction reversals/s,41,-0.609,-0.443,0.0002
+Placeholder score,Jerk,41,0.526,0.485,0.0015
+Placeholder score,Path efficiency,41,0.15,0.082,0.3404
+Placeholder score,Clicks/min,42,-0.348,-0.275,0.028
+Placeholder score,Idle fraction,41,0.614,0.473,0.0005
+Keys/min,Backspace %,21,0.132,-0.167,0.5671
+Keys/min,Median inter-key (s),21,-0.419,-0.348,0.0545
+Keys/min,Pause rate,21,-0.598,-0.536,0.0035
+Keys/min,Mean dwell (ms),21,-0.39,-0.307,0.0832
+Keys/min,Mouse speed (px/s),21,0.5,0.706,0.0232
+Keys/min,Direction reversals/s,21,-0.437,-0.505,0.0547
+Keys/min,Jerk,21,0.462,0.423,0.0387
+Keys/min,Path efficiency,21,-0.001,0.13,0.998
+Keys/min,Clicks/min,21,-0.509,-0.52,0.0205
+Keys/min,Idle fraction,21,0.441,0.57,0.053
+Backspace %,Median inter-key (s),21,-0.112,-0.154,0.6238
+Backspace %,Pause rate,21,-0.395,-0.289,0.0802
+Backspace %,Mean dwell (ms),21,-0.34,-0.293,0.133
+Backspace %,Mouse speed (px/s),21,0.074,-0.124,0.7591
+Backspace %,Direction reversals/s,21,-0.11,-0.069,0.6348
+Backspace %,Jerk,21,-0.058,-0.06,0.8085
+Backspace %,Path efficiency,21,-0.038,0.014,0.8633
+Backspace %,Clicks/min,21,-0.06,-0.117,0.7983
+Backspace %,Idle fraction,21,0.044,0.02,0.848
+Median inter-key (s),Pause rate,21,0.683,0.906,0.0005
+Median inter-key (s),Mean dwell (ms),21,0.194,-0.083,0.3969
+Median inter-key (s),Mouse speed (px/s),21,0.087,-0.032,0.7026
+Median inter-key (s),Direction reversals/s,21,0.538,0.434,0.0105
+Median inter-key (s),Jerk,21,0.038,-0.002,0.8718
+Median inter-key (s),Path efficiency,21,0.078,-0.454,0.7291
+Median inter-key (s),Clicks/min,21,0.494,0.636,0.0202
+Median inter-key (s),Idle fraction,21,-0.536,-0.517,0.0105
+Pause rate,Mean dwell (ms),21,0.392,0.194,0.081
+Pause rate,Mouse speed (px/s),21,-0.277,-0.17,0.2327
+Pause rate,Direction reversals/s,21,0.672,0.511,0.0012
+Pause rate,Jerk,21,-0.32,-0.145,0.1597
+Pause rate,Path efficiency,21,-0.17,-0.458,0.4729
+Pause rate,Clicks/min,21,0.696,0.629,0.0007
+Pause rate,Idle fraction,21,-0.65,-0.557,0.0015
+Mean dwell (ms),Mouse speed (px/s),21,-0.073,-0.223,0.7468
+Mean dwell (ms),Direction reversals/s,21,0.066,0.142,0.7571
+Mean dwell (ms),Jerk,21,-0.305,-0.219,0.1775
+Mean dwell (ms),Path efficiency,21,0.284,0.144,0.2277
+Mean dwell (ms),Clicks/min,21,0.191,0.194,0.3944
+Mean dwell (ms),Idle fraction,21,-0.174,-0.198,0.4346
+Mouse speed (px/s),Direction reversals/s,41,-0.333,-0.332,0.0355
+Mouse speed (px/s),Jerk,41,0.694,0.735,0.0002
+Mouse speed (px/s),Path efficiency,41,0.215,0.136,0.168
+Mouse speed (px/s),Clicks/min,41,-0.214,-0.231,0.182
+Mouse speed (px/s),Idle fraction,41,0.34,0.372,0.032
+Direction reversals/s,Jerk,41,-0.183,-0.146,0.2722
+Direction reversals/s,Path efficiency,41,-0.475,-0.399,0.0017
+Direction reversals/s,Clicks/min,41,0.759,0.829,0.0002
+Direction reversals/s,Idle fraction,41,-0.924,-0.89,0.0002
+Jerk,Path efficiency,41,0.054,0.187,0.7313
+Jerk,Clicks/min,41,-0.16,-0.145,0.3079
+Jerk,Idle fraction,41,0.278,0.267,0.0797
+Path efficiency,Clicks/min,41,-0.228,-0.175,0.149
+Path efficiency,Idle fraction,41,0.348,0.251,0.0285
+Clicks/min,Idle fraction,41,-0.826,-0.878,0.0002

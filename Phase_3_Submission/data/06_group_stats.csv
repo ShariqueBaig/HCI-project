@@ -1,0 +1,7 @@
+phase,phase_name,n,duration_mean_s,keys_per_min,backspace_pct,iki_med,pause_rate,v_med,reversals_s,jerk_mean,path_eff,click_rate,idle_frac,score_mean,score_max,score_mean_mode_A,score_mean_mode_B
+baseline,Baseline Typing,7,180.0,257.177,4.413,0.157,0.007,828.083,0.019,1055703.328,0.856,0.714,0.967,10.672,47.435,11.734,9.875
+reading,Reading Comprehension,7,189.9,39.721,12.003,0.159,0.032,250.452,0.125,490824.308,0.835,3.43,0.809,3.073,44.894,2.707,3.348
+timed,Timed Assessment,7,127.6,,,,,238.863,0.266,373185.925,0.829,4.156,0.646,0.2,7.965,0.439,0.021
+pressure,Performance Pressure,7,103.9,,,,,229.543,0.33,427399.657,0.792,5.374,0.569,0.0,0.0,0.0,0.0
+frustration,Session Verification,7,75.9,45.84,2.313,0.499,0.104,364.865,0.223,739686.499,0.786,7.738,0.706,6.214,28.055,7.015,5.613
+recovery,Recovery and Feedback,7,22.1,,,,,234.587,0.63,446677.352,0.776,18.675,0.191,0.005,0.034,0.0,0.008

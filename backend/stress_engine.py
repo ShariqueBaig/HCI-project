@@ -11,6 +11,9 @@ ELEV = '#c97070'
 
 DEFAULT_SETTINGS = {
     'cov_weight': 0.65, 'error_weight': 0.35, 'smoothing': 0.18,
+    # 'formula' keeps the original hand-tuned scoring; 'fitted' uses the
+    # coefficients in backend/fitted_stress_model.json (Phase 3).
+    'model_mode': 'formula', 'model_path': None,
     'sensitivity': 1.0, 'decay_speed': 1.0,
     'bright_calm': 80, 'bright_mild': 65, 'bright_elev': 50,
     'temp_calm': 6500, 'temp_mild': 5000, 'temp_elev': 3500,
@@ -28,6 +31,15 @@ class StressEngine:
         self.settings = settings
         self.smoothed = 10.0
         self._tier    = 0
+        # Fitted-mode state. In formula mode confidence stays None and the
+        # engine always reports a number, exactly as before.
+        self.confidence = None
+        self.abstained  = False
+        self.load_error = None
+        self.model_mode = 'formula'
+        self._fitted    = None
+        self._score_fitted = None
+        self._init_fitted()
 
     def _get(self, key, default=0.0):
         try:
@@ -46,6 +58,10 @@ class StressEngine:
             # Proportional + linear release so Elevated stress recovers in ~3-4s instead of 15.3s
             step = (self.smoothed * 0.14 + 2.2) * speed if self.smoothed > 10 else 0.4 * speed
             self.smoothed = max(0.0, self.smoothed - step)
+            return
+
+        if self.model_mode == 'fitted' and self._score_fitted is not None:
+            self._update_fitted(features)
             return
 
         mf  = features.get('mean_flight', 0)
@@ -83,6 +99,46 @@ class StressEngine:
         alpha = self.settings['smoothing']
         raw   = 100.0 * (raw_score ** 1.1)
         self.smoothed = self.smoothed * (1 - alpha) + raw * alpha
+
+    # -- fitted model (opt-in via settings['model_mode'] = 'fitted') -------
+    def _init_fitted(self):
+        """Load the fitted scorer, falling back to the formula if unavailable."""
+        mode = str(self._get('model_mode', 'formula') or 'formula').lower()
+        self.model_mode = mode if mode in ('formula', 'fitted') else 'formula'
+        if self.model_mode != 'fitted':
+            return
+        try:
+            from backend.stress_model import FittedStressModel, score_from_engine_features
+        except ImportError:
+            try:
+                from stress_model import FittedStressModel, score_from_engine_features
+            except ImportError:
+                self.model_mode = 'formula'
+                self.load_error = 'backend.stress_model unavailable'
+                return
+        try:
+            path = self._get('model_path', None)
+            self._fitted = FittedStressModel.load(path) if path else FittedStressModel.load()
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self._fitted = None
+            self.model_mode = 'formula'
+            self.load_error = str(exc)
+            return
+        self._score_fitted = score_from_engine_features
+
+    def _update_fitted(self, features):
+        """Smooth the fitted reading; never invent calm from an empty window."""
+        reading = self._score_fitted(features, model=self._fitted)
+        self.confidence = reading.get('confidence')
+        if reading.get('abstain') or reading.get('score') is None:
+            # Hold the previous value: absence of evidence is not evidence
+            # of calm, which is exactly the failure the pressure sections
+            # exposed in the placeholder score.
+            self.abstained = True
+            return
+        self.abstained = False
+        alpha = self.settings['smoothing']
+        self.smoothed = self.smoothed * (1 - alpha) + float(reading['score']) * alpha
 
     def inject_stress(self, level=82):
         self.smoothed = self.smoothed * 0.4 + level * 0.6

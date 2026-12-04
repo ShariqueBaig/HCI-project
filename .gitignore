@@ -38,8 +38,16 @@ build_check/
 .venv/
 
 # The Phase 2 dataset is de-identified and part of the submission, so it is tracked
-even though it lives under a data/ folder.
+# even though it lives under a data/ folder.
 !Phase_2_Submission/data/
 !Phase_2_Submission/data/*.csv
 !paper/data/
 !paper/data/*.json
+
+# The Phase 3 cleaned dataset is likewise de-identified submission output.
+!Phase_3_Submission/data/
+!Phase_3_Submission/data/*.csv
+!Phase_3_Submission/data/*.xlsx
+
+# Excel lock files
+~$*
