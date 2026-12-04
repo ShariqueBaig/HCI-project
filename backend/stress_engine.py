@@ -14,6 +14,8 @@ DEFAULT_SETTINGS = {
     # 'formula' keeps the original hand-tuned scoring; 'fitted' uses the
     # coefficients in backend/fitted_stress_model.json (Phase 3).
     'model_mode': 'formula', 'model_path': None,
+    # Fitted mode: ticks to hold the last reading while the model abstains.
+    'abstain_hold_ticks': 90,
     'sensitivity': 1.0, 'decay_speed': 1.0,
     'bright_calm': 80, 'bright_mild': 65, 'bright_elev': 50,
     'temp_calm': 6500, 'temp_mild': 5000, 'temp_elev': 3500,
@@ -39,6 +41,7 @@ class StressEngine:
         self.model_mode = 'formula'
         self._fitted    = None
         self._score_fitted = None
+        self._abstain_run = 0
         self._init_fitted()
 
     def _get(self, key, default=0.0):
@@ -53,15 +56,22 @@ class StressEngine:
         diag = max(float(self._get('screen_diag_px', 2203.0) or 2203.0), 1000.0)
         mouse_diags = m_px / diag
 
-        if kps < 0.2 and mouse_diags < 1.36:
-            speed = self.settings['decay_speed']
-            # Proportional + linear release so Elevated stress recovers in ~3-4s instead of 15.3s
-            step = (self.smoothed * 0.14 + 2.2) * speed if self.smoothed > 10 else 0.4 * speed
-            self.smoothed = max(0.0, self.smoothed - step)
+        if self.model_mode == 'fitted' and self._score_fitted is not None:
+            # The fitted model decides what counts as evidence. The formula's
+            # "quiet" shortcut below treats a window with little typing and
+            # little pointer travel as idle, which is exactly what a button-only
+            # pressure section looks like (99% of those ticks in the pilot).
+            # Only a window with no activity at all is a user who has left.
+            clicks = features.get('mouse_clicks', 0)
+            if kps <= 0 and m_px <= 0 and clicks <= 0:
+                self._decay()
+                self._abstain_run = 0
+                return
+            self._update_fitted(features)
             return
 
-        if self.model_mode == 'fitted' and self._score_fitted is not None:
-            self._update_fitted(features)
+        if kps < 0.2 and mouse_diags < 1.36:
+            self._decay()
             return
 
         mf  = features.get('mean_flight', 0)
@@ -100,6 +110,20 @@ class StressEngine:
         raw   = 100.0 * (raw_score ** 1.1)
         self.smoothed = self.smoothed * (1 - alpha) + raw * alpha
 
+    def _decay(self):
+        """Release towards calm when there is no activity."""
+        speed = self.settings['decay_speed']
+        # Proportional + linear release so Elevated stress recovers in ~3-4s instead of 15.3s
+        step = (self.smoothed * 0.14 + 2.2) * speed if self.smoothed > 10 else 0.4 * speed
+        self.smoothed = max(0.0, self.smoothed - step)
+
+    def _abstain_hold_ticks(self):
+        """Consecutive abstaining ticks to hold for (default ~30 s at 3 Hz)."""
+        try:
+            return max(0, int(self._get('abstain_hold_ticks', 90)))
+        except (TypeError, ValueError):
+            return 90
+
     # -- fitted model (opt-in via settings['model_mode'] = 'fitted') -------
     def _init_fitted(self):
         """Load the fitted scorer, falling back to the formula if unavailable."""
@@ -133,10 +157,16 @@ class StressEngine:
         if reading.get('abstain') or reading.get('score') is None:
             # Hold the previous value: absence of evidence is not evidence
             # of calm, which is exactly the failure the pressure sections
-            # exposed in the placeholder score.
+            # exposed in the placeholder score. The hold is bounded, so a
+            # reading cannot stay pinned at Elevated after the user has
+            # genuinely stopped doing anything informative.
             self.abstained = True
+            self._abstain_run += 1
+            if self._abstain_run > self._abstain_hold_ticks():
+                self._decay()
             return
         self.abstained = False
+        self._abstain_run = 0
         alpha = self.settings['smoothing']
         self.smoothed = self.smoothed * (1 - alpha) + float(reading['score']) * alpha
 

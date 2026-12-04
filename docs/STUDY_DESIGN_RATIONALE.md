@@ -109,7 +109,7 @@ Seven sections, roughly 20 minutes of programmed activity, run in a fixed order 
 
 Participants used unfamiliar keyboards. Three consequences follow, and they are the reason the model is built the way it is:
 
-1. **Absolute thresholds are meaningless here.** A "slow typist" on this keyboard may be a fast typist on their own. So the model z-scores every feature against the participant's own baseline, and the baseline section is the only section whose job is to establish that reference.
+1. **Absolute thresholds are meaningless here.** A "slow typist" on this keyboard may be a fast typist on their own. The intent is to z-score every feature against the participant's own baseline, with the baseline section establishing that reference. **As built, the pilot model standardises against the pooled baseline across all participants, and the live path does not yet receive a personal baseline** (see `docs/PILOT_AUDIT.md` §4.4).
 2. **Baseline is a *rate* measurement, not a maximum.** The instruction is to copy at a comfortable pace, not to type as fast as possible. A maximum-effort baseline would set the reference too high and make every later section look degraded.
 3. **The baseline is contaminated by first-exposure effects** — settling in, reading the passage, finding the home row. This inflates baseline variability, which matters because flight-time variability (CoV) is one of the placeholder formula's main inputs. In this dataset CoV is *highest* during baseline copy-typing and lower during constrained short answers, which is the opposite of what the placeholder assumes. The lesson is not that CoV is useless, but that it is task-dependent and cannot be compared across task types without a matched reference.
 

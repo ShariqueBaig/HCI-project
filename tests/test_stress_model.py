@@ -121,3 +121,69 @@ def test_shipped_model_loads_and_scores():
         )
         assert result['abstain'] is False
         assert 0.0 <= result['score'] <= 100.0
+
+
+def test_adapter_does_not_pass_unmeasured_features_as_zero():
+    class Spy:
+        def score(self, mouse, typing=None, baseline=None):
+            self.mouse, self.typing = mouse, typing
+            return {'abstain': True}
+
+    spy = Spy()
+    score_from_engine_features({
+        'mouse_distance': 800.0, 'mouse_clicks': 2.0, 'keys_per_second': 2.0,
+        'error_rate': 0.05, 'mean_dwell': 0.12, 'mean_flight': 0.1,
+        'std_flight': 0.05, 'flight_count': 2,   # too few samples for a CoV
+    }, model=spy)
+    for name in ('reversals_s', 'jerk_mean', 'path_eff', 'idle_frac'):
+        assert name not in spy.mouse
+    for name in ('pause_rate', 'flight_cov'):
+        assert name not in spy.typing
+
+    score_from_engine_features({
+        'mouse_distance': 800.0, 'mouse_clicks': 2.0, 'keys_per_second': 2.0,
+        'error_rate': 0.05, 'mean_dwell': 0.12, 'mean_flight': 0.1,
+        'std_flight': 0.05, 'flight_count': 12,
+    }, model=spy)
+    assert spy.typing['flight_cov'] == pytest.approx(0.5)
+
+
+def test_missing_feature_is_scored_as_neutral():
+    # Absent = z of 0. A feature passed as 0.0 would be a real value.
+    absent = model().score({'dist_s_diag': 0.0, 'n_moves': 40})
+    assert absent['score'] == pytest.approx(50.0)
+
+
+def test_shipped_model_branches_are_self_consistent():
+    if not os.path.exists(MODEL_FILE):
+        pytest.skip('fitted model not generated yet')
+    with open(MODEL_FILE, encoding='utf-8') as handle:
+        spec = json.load(handle)
+    for variant, block in spec['models'].items():
+        for branch_name, branch in block.items():
+            if branch_name == 'fusion':
+                continue
+            n = len(branch['features'])
+            assert len(branch['w']) == n, (variant, branch_name)
+            assert len(branch['mu']) == n, (variant, branch_name)
+            assert len(branch['sd']) == n, (variant, branch_name)
+    # The live and extended pointer branches are different models.
+    live = spec['models']['live']['mouse']
+    extended = spec['models']['extended']['mouse']
+    assert live['features'] == spec['features']['mouse_live']
+    assert extended['features'] == spec['features']['mouse_extended']
+    assert live['w'] != extended['w'][:len(live['w'])]
+
+
+def test_refit_keeps_live_and_extended_branches_separate():
+    pytest.importorskip('numpy')
+    pytest.importorskip('matplotlib')
+    sys.path.insert(0, os.path.join(HERE, 'experiments'))
+    csv_path = os.path.join(HERE, 'Phase_3_Submission', 'data', '09_window_predictions.csv')
+    if not os.path.exists(csv_path):
+        pytest.skip('released window table not present')
+    from analyze_study_sessions import train_and_validate
+    from train_stress_model import windows_from_csv
+    fit = train_and_validate(windows_from_csv(csv_path))
+    assert len(fit['models']['mouse_live']['w']) == 2
+    assert len(fit['models']['mouse_extended']['w']) == 7

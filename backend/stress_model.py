@@ -189,6 +189,7 @@ def score_from_engine_features(features, baseline=None, variant='live', model=No
     window, so the mouse branch sees DPI-normalised distance per second and
     clicks per minute. Kinematic extras (velocity, reversals, jerk) are only
     available in the study capture and are used by the `extended` variant.
+    The daemon does not measure them, so they are left out rather than zeroed.
     """
     model = model or FittedStressModel.load(variant=variant)
     diag = 2203.0
@@ -200,23 +201,24 @@ def score_from_engine_features(features, baseline=None, variant='live', model=No
     flight_count = int(features.get('flight_count', 0) or 0)
     keys = float(features.get('keys_per_second', 0.0) or 0.0) * window
 
+    # Only features the daemon actually measures are passed. A feature that is
+    # absent is scored as neutral (z = 0); passing 0.0 for something unmeasured
+    # (pause rate, reversals, ...) would read as a real value below the baseline
+    # mean and bias the score.
     mouse = {
         'dist_s_diag': (distance / diag) / window,
         'click_rate': clicks * (60.0 / window),
         'n_moves': int(max(0, round(distance / 40.0))),  # proxy: ~40 px per sampled move
         'n_clicks': int(clicks),
         'dist_s': distance / window,
-        'reversals_s': 0.0,
-        'jerk_mean': 0.0,
-        'path_eff': 0.0,
-        'idle_frac': 0.0,
     }
     typing = {
         'kps': keys / window,
         'err_rate': float(features.get('error_rate', 0.0) or 0.0),
         'dwell_mean': float(features.get('mean_dwell', 0.0) or 0.0),
-        'flight_cov': (flight_sd / flight_mean) if (flight_mean > 0 and flight_count >= 3) else 0.0,
-        'pause_rate': 0.0,
         'n_keys': int(round(keys)),
     }
+    # Flight CoV needs a few samples; with fewer it is unmeasured, not zero.
+    if flight_mean > 0 and flight_count >= 3:
+        typing['flight_cov'] = flight_sd / flight_mean
     return model.score(mouse, typing, baseline=baseline)

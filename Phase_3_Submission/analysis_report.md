@@ -5,6 +5,8 @@
 **Data collected:** 3 December 2026 · **Sessions:** 7 (4 intervention, 3 control) · **Report version:** 3.0
 **Companion files:** `data/cleaned_study_data.xlsx`, `results.json`, `findings.html`, `docs/STUDY_DESIGN_RATIONALE.md`
 
+> **Errata (4 December 2026).** An audit of this report and the shipped model is in `docs/PILOT_AUDIT.md`. Three points change how it should be read: (1) the 0.88 AUC is largely explained by the fixed section order (seconds since session start alone gives 0.97) and by recognising the baseline typing section (0.74 with baseline windows removed); (2) the extended-model figures (AUC 0.884, median 0.93) could not be reproduced from the committed data, while the live-model figure (0.854) was; (3) §8.4 overstated the deployment: the engine's idle shortcut ran before the fitted model and the shipped live coefficients were overwritten by the extended fit. Both are fixed in the code; see the audit.
+
 ---
 
 ## 1. Purpose and framing

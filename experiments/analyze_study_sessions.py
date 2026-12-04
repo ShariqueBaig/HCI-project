@@ -660,7 +660,7 @@ def train_and_validate(windows):
         sd = np.where((np.isnan(sd)) | (sd < 1e-9), 1.0, sd)
         return mu, sd
 
-    def branch(name_list, present):
+    def branch(key, name_list, present):
         mu, sd = baseline_stats(name_list)
         X = _fill_and_scale(_feature_matrix(windows, name_list), mu, sd)
         y = np.asarray([w['label'] for w in windows], dtype=int)
@@ -677,7 +677,9 @@ def train_and_validate(windows):
             oof[test] = _sigmoid(X[test] @ w + b)
             fold_auc[held] = auc(y[test], oof[test])
         w, b = fit_logistic(X[mask], y[mask])
-        result['models'][name_list[0] + '_branch'] = {
+        # Keyed by an explicit name. Keying on name_list[0] made the live and
+        # extended mouse branches (same first feature) overwrite each other.
+        result['models'][key] = {
             'features': name_list,
             'w': [round(float(v), 4) for v in w],
             'b': round(float(b), 4),
@@ -686,9 +688,9 @@ def train_and_validate(windows):
         }
         return {'oof': oof, 'mask': mask, 'fold_auc': fold_auc, 'mu': mu, 'sd': sd}
 
-    live_mouse = branch(MOUSE_LIVE, lambda w: w['mouse_events'] >= 10)
-    ext_mouse = branch(MOUSE_EXTENDED, lambda w: w['mouse_events'] >= 10)
-    typing = branch(TYPING, lambda w: w['keys'] >= 8)
+    live_mouse = branch('mouse_live', MOUSE_LIVE, lambda w: w['mouse_events'] >= 10)
+    ext_mouse = branch('mouse_extended', MOUSE_EXTENDED, lambda w: w['mouse_events'] >= 10)
+    typing = branch('typing', TYPING, lambda w: w['keys'] >= 8)
 
     y = np.asarray([w['label'] for w in windows], dtype=int)
 
@@ -771,11 +773,11 @@ def train_and_validate(windows):
     return result
 
 
-def write_model_json(fit, sessions):
+def write_model_json(fit, sessions, provenance=None):
     models = fit['models']
-    live_mouse = models[MOUSE_LIVE[0] + '_branch']
-    ext_mouse = models[MOUSE_EXTENDED[0] + '_branch']
-    typing = models[TYPING[0] + '_branch']
+    live_mouse = models['mouse_live']
+    ext_mouse = models['mouse_extended']
+    typing = models['typing']
 
     def block(branch, names):
         return {'features': names, 'w': branch['w'], 'b': branch['b'],
@@ -810,6 +812,7 @@ def write_model_json(fit, sessions):
             'placeholder_auc': fit['validation']['placeholder_auc'],
             'typing_branch_auc': fit['validation']['typing_branch_auc'],
             'mouse_extended_branch_auc': fit['validation']['mouse_extended_branch_auc'],
+            'mouse_live_branch_auc': fit['validation']['mouse_live_branch_auc'],
             'matched_mouse_auc': fit['validation'].get('matched_mouse_auc'),
             'matched_typing_auc': fit['validation'].get('matched_typing_auc'),
             'windows': fit['validation']['windows'],
@@ -817,6 +820,8 @@ def write_model_json(fit, sessions):
         'abstain': {'min_confidence': 0.35},
         'tiers': {'mild': 30, 'elevated': 60},
     }
+    if provenance:
+        spec['provenance'] = provenance
     path = os.path.join(BACKEND, 'fitted_stress_model.json')
     with open(path, 'w', encoding='utf-8') as fh:
         json.dump(spec, fh, indent=2)
