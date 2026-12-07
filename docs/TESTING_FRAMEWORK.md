@@ -1,5 +1,8 @@
 # Aura UI — Human Participation Testing & Experimental Framework
 
+> [!NOTE]
+> **Canonical Guide:** Use [`EXPERIMENT_EXECUTION_PLAYBOOK.md`](EXPERIMENT_EXECUTION_PLAYBOOK.md) as the authoritative step-by-step guide for Study 0, Study 1, and Aura v2 lab execution. This file documents the earlier Phase 1–2 ambient-intervention framework.
+
 **Course:** Human-Computer Interaction (HCI)  
 **Institution:** Institute of Business Administration (IBA)  
 **Team Members:** Sharique Baig · Maira Aijaz · Barkhi Khan  

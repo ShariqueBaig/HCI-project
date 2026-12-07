@@ -130,6 +130,12 @@ export function LabConsoleDrawer({
       if (app?.recording.recording) {
         await apiPost('/api/app/recording/stop', {});
       } else {
+        await apiPost('/api/app/settings', {
+          study_task_set: taskSet.trim(),
+          study_block_id: blockId.trim(),
+          study_order_row: orderRow.trim(),
+          study_pin_model: pinnedModel.trim(),
+        });
         await apiPost('/api/app/recording/start', {});
       }
       onRefresh();
@@ -270,7 +276,11 @@ export function LabConsoleDrawer({
                 </div>
                 {app?.study.condition === 'yoked' && (
                   <div className="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                    <span style={{ color: 'var(--aura-muted)' }}>Yoked timeline replays a prior C2 schedule</span>
+                    <span style={{ color: 'var(--aura-muted)' }}>
+                      {app.study.yoked
+                        ? `Schedule: ${app.study.yoked.source} (${app.study.yoked.schedule.length} steps)`
+                        : 'Yoked timeline replays a prior C2 schedule'}
+                    </span>
                     <button
                       type="button"
                       disabled={blinded}
@@ -332,14 +342,14 @@ export function LabConsoleDrawer({
                       </div>
                     </div>
                     <label className="block">
-                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Task Set (S1–S4)</span>
+                      <span className="mb-1 block text-[11px]" style={{ color: 'var(--aura-muted)' }}>Task Set or Task ID(s)</span>
                       <input
                         type="text"
                         disabled={blinded}
                         value={taskSet}
                         onChange={(e) => setTaskSet(e.target.value)}
                         onBlur={(e) => void updateStudyMeta({ study_task_set: e.target.value })}
-                        placeholder="All or S1..S4"
+                        placeholder="All, S1..S4, or task-id1,task-id2"
                         className="w-full rounded-lg border bg-transparent px-2.5 py-1 text-xs"
                         style={{ borderColor: 'var(--aura-border-interactive)' }}
                       />
@@ -469,6 +479,30 @@ export function LabConsoleDrawer({
                 <p className="mt-3 text-xs" style={{ color: 'var(--aura-subtle)' }}>
                   Starting a recording automatically locks Lab Mode to preserve participant blinding until unlocked or stopped.
                 </p>
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                  {(() => {
+                    const consentOk = Boolean(app?.consent.granted && !app?.consent.pseudonym_mismatch);
+                    const isolated = !(app?.study.ambient_enabled ?? true);
+                    const metaOk = Boolean(blockId.trim() && orderRow.trim());
+                    const det = app?.study.model_mode ?? 'formula';
+                    return (
+                      <>
+                        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: consentOk ? 'var(--aura-calm)' : 'var(--aura-elev)', color: consentOk ? 'var(--aura-calm)' : 'var(--aura-elev)' }}>
+                          Consent: {consentOk ? 'OK' : 'Fix Consent'}
+                        </span>
+                        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: isolated ? 'var(--aura-calm)' : 'var(--aura-mild)', color: isolated ? 'var(--aura-calm)' : 'var(--aura-mild)' }}>
+                          {isolated ? 'Ambient: Isolated ✓' : 'Ambient: ON'}
+                        </span>
+                        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: metaOk ? 'var(--aura-calm)' : 'var(--aura-mild)', color: metaOk ? 'var(--aura-calm)' : 'var(--aura-mild)' }}>
+                          {metaOk ? `${blockId.trim()} · ${orderRow.trim()}` : 'Block/Row missing'}
+                        </span>
+                        <span className="rounded-full border px-2 py-0.5" style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-muted)' }}>
+                          Detector: {det}
+                        </span>
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
 
               <div className="rounded-xl border p-4 text-xs" style={{ borderColor: 'var(--aura-border)' }}>
@@ -732,6 +766,41 @@ export function LabConsoleDrawer({
 
           {tab === 'engine' && (
             <div className="space-y-5">
+              <div className="rounded-xl border p-4 text-xs" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)' }}>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
+                  Stress Detector Mode
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {([
+                    ['formula', 'Formula (default)'],
+                    ['fitted', 'Fitted (Phase 3)'],
+                  ] as const).map(([mode, label]) => {
+                    const active = (app?.study.model_mode ?? 'formula') === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        disabled={blinded}
+                        onClick={() => void updateStudyMeta({ model_mode: mode })}
+                        className="aura-target rounded-xl border px-3 text-xs font-medium disabled:opacity-50"
+                        style={{
+                          borderColor: active ? 'var(--aura-calm)' : 'var(--aura-border-interactive)',
+                          background: active ? 'var(--aura-calm)' : 'var(--aura-surface)',
+                          color: active ? 'var(--aura-bg)' : 'var(--aura-text)',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {app?.study.model_load_error && (
+                  <p className="mt-2 text-[11px]" style={{ color: 'var(--aura-elev)' }}>
+                    Model load fallback: {app.study.model_load_error}
+                  </p>
+                )}
+              </div>
+
               <div className="rounded-xl border p-4" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)' }}>
                 <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
                   <Activity size={13} aria-hidden /> Live Telemetry ({live ? `${live.score.toFixed(0)}/100 · ${live.label}` : '--'})

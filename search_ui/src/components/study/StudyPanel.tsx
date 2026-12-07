@@ -1,4 +1,4 @@
-import { ClipboardList, Clock, Flag, Play } from 'lucide-react';
+import { AlertTriangle, Check, ClipboardList, Clock, Flag, Play } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../../api';
 import type { StudyStatus, StudyTask } from '../../types';
@@ -24,9 +24,11 @@ function playSoftChime() {
   }
 }
 
-export function StudyPanel({ recording, onTaskStart }: { recording: boolean; onTaskStart: () => void }) {
+export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: boolean; studyKey?: string; onTaskStart: () => void }) {
   const [st, setSt] = useState<StudyStatus | null>(null);
-  const [ended, setEnded] = useState<StudyTask & { duration_s: number } | null>(null);
+  const [pendingSurvey, setPendingSurvey] = useState<(StudyTask & { duration_s: number }) | null>(null);
+  const [surveyOpen, setSurveyOpen] = useState(false);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [sus, setSus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -36,7 +38,12 @@ export function StudyPanel({ recording, onTaskStart }: { recording: boolean; onT
   const refresh = useCallback(() => {
     apiGet<StudyStatus>('/api/study').then(setSt).catch(() => setSt(null));
   }, []);
-  useEffect(refresh, [refresh, recording]);
+  useEffect(refresh, [refresh, recording, studyKey]);
+  useEffect(() => {
+    setCompletedIds([]);
+    setPendingSurvey(null);
+    setSurveyOpen(false);
+  }, [recording]);
   useEffect(() => {
     if (!st?.task) return;
     const t = window.setInterval(() => setNow(Date.now()), 500);
@@ -74,7 +81,8 @@ export function StudyPanel({ recording, onTaskStart }: { recording: boolean; onT
     setBusy(true);
     try {
       const r = await apiPost<{ task: StudyTask & { duration_s: number } }>('/api/study/task/end', {});
-      setEnded(r.task);
+      setPendingSurvey(r.task);
+      setSurveyOpen(true);
       refresh();
     } finally {
       setBusy(false);
@@ -87,8 +95,15 @@ export function StudyPanel({ recording, onTaskStart }: { recording: boolean; onT
         kind, task_id: taskId, answers, answer_text: answerText,
       });
       setNote(r.recorded ? 'Response saved.' : 'Not saved: recording is off.');
-      setEnded(null);
-      setSus(false);
+      if (kind === 'task') {
+        if (taskId) {
+          setCompletedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]));
+        }
+        setPendingSurvey(null);
+        setSurveyOpen(false);
+      } else {
+        setSus(false);
+      }
     } finally {
       setBusy(false);
     }
@@ -165,30 +180,71 @@ export function StudyPanel({ recording, onTaskStart }: { recording: boolean; onT
         </div>
       ) : (
         <ul className="space-y-2">
-          {st.tasks.map((f) => (
-            <li key={f.id} className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">{f.task}</span>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => start(f.id)}
-                className="aura-target flex items-center gap-1.5 rounded-lg border text-xs hover:border-[var(--aura-calm)] disabled:opacity-50"
-                style={{ borderColor: 'var(--aura-border-interactive)' }}
-              >
-                <Play size={12} aria-hidden /> Start
-              </button>
-            </li>
-          ))}
+          {st.tasks.map((f) => {
+            const done = completedIds.includes(f.id);
+            return (
+              <li key={f.id} className="flex items-center gap-3">
+                <span className="min-w-0 flex-1">
+                  {f.task}
+                  {(f.task_set || f.type) && (
+                    <span className="ml-2 text-[11px]" style={{ color: 'var(--aura-subtle)' }}>
+                      {[f.task_set, f.type].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
+                </span>
+                {done && (
+                  <span className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-calm)' }}>
+                    <Check size={11} aria-hidden /> Done
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => start(f.id)}
+                  className="aura-target flex items-center gap-1.5 rounded-lg border text-xs hover:border-[var(--aura-calm)] disabled:opacity-50"
+                  style={{ borderColor: 'var(--aura-border-interactive)' }}
+                >
+                  <Play size={12} aria-hidden /> Start
+                </button>
+              </li>
+            );
+          })}
         </ul>
+      )}
+      {pendingSurvey && !surveyOpen && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--aura-mild)', background: 'var(--aura-surface-elev)' }}>
+          <span className="flex items-center gap-1.5" style={{ color: 'var(--aura-mild)' }}>
+            <AlertTriangle size={13} aria-hidden />
+            Post-task survey not submitted yet for: <strong>{pendingSurvey.task}</strong>
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSurveyOpen(true)}
+              className="rounded-lg px-2.5 py-1 font-medium"
+              style={{ background: 'var(--aura-calm)', color: 'var(--aura-bg)' }}
+            >
+              Complete survey
+            </button>
+            <button
+              type="button"
+              onClick={() => setPendingSurvey(null)}
+              className="rounded-lg border px-2 py-1"
+              style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-muted)' }}
+            >
+              Discard
+            </button>
+          </div>
+        </div>
       )}
       {note && <p role="status" className="mt-2 text-xs" style={{ color: 'var(--aura-muted)' }}>{note}</p>}
 
-      {ended && (
+      {pendingSurvey && surveyOpen && (
         <TaskSurvey
-          task={ended.task}
+          task={pendingSurvey.task}
           busy={busy}
-          onCancel={() => setEnded(null)}
-          onSubmit={(answers, text) => submit('task', answers, text, ended.id)}
+          onCancel={() => setSurveyOpen(false)}
+          onSubmit={(answers, text) => submit('task', answers, text, pendingSurvey.id)}
         />
       )}
       {sus && (

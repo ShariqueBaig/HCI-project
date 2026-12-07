@@ -325,7 +325,7 @@ class ResearchCollector:
             'tick_hz':    tick_hz,
             'device':     sys.platform,
         }
-        for k in ('ambient_enabled', 'pressure', 'block_id', 'task_set', 'order_row', 'pinned_model'):
+        for k in ('ambient_enabled', 'pressure', 'block_id', 'task_set', 'order_row', 'pinned_model', 'model_mode'):
             if k in meta and meta[k] not in (None, ''):
                 header[k] = meta[k]
         self._append(header)
@@ -677,7 +677,7 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
                   't', 'score', 'tier', 'label', 'brightness',
                   'breathing', 'simulated'] + feat_cols)
     sess_cols = (['session_id', 'pseudonym', 'condition', 'ambient_enabled', 'pressure',
-                  'block_id', 'task_set', 'order_row', 'pinned_model',
+                  'block_id', 'task_set', 'order_row', 'pinned_model', 'model_mode',
                   'protocol', 'tick_hz', 'started', 'ended', 'complete', 'chain_ok', 'demo',
                   'duration_s', 'ticks', 'score_mean', 'score_peak',
                   'peak_at_s', 'calm_s', 'mild_s', 'elevated_s', 'episodes',
@@ -814,6 +814,7 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
                 'task_set': header.get('task_set'),
                 'order_row': header.get('order_row'),
                 'pinned_model': header.get('pinned_model'),
+                'model_mode': header.get('model_mode'),
                 'protocol': header.get('protocol'),
                 'tick_hz': header.get('tick_hz'),
                 'started': header.get('started') or summary.get('ended'),

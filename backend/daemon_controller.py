@@ -784,6 +784,16 @@ class AuraController:
         with self._lock:
             if self._collector is not None:
                 return self.recording_status()
+            self.settings.update({'view_mode_override': '', 'auto_adapt': True})
+            self._sim_ticks = 0
+            self._demo_target = None
+            self._demo_script = []
+            self._demo_idx = -1
+            hub = getattr(self.search_server, 'hub', None) if self.search_server else getattr(self, '_hub', None)
+            if hub is not None:
+                hub.simulate(None)
+                if cond == 'yoked':
+                    hub.reset_yoked()
             self.stats.reset()
             self._pending_finalize = False
             self._pending_summary = None
@@ -799,6 +809,7 @@ class AuraController:
                     'task_set': (self.settings.get('study_task_set') or '').strip(),
                     'order_row': (self.settings.get('study_order_row') or '').strip(),
                     'pinned_model': (self.settings.get('study_pin_model') or '').strip(),
+                    'model_mode': self.engine.model_mode,
                 },
             )
             # Automatically enforce participant blinding when a recording begins
@@ -1034,9 +1045,13 @@ class AuraController:
             self.settings['ambient_enabled'] = bool(values['ambient_enabled'])
         if 'study_pressure' in values and values['study_pressure'] in ('calm', 'pressure'):
             self.settings['study_pressure'] = values['study_pressure']
+        if 'model_mode' in values and values['model_mode'] in ('formula', 'fitted'):
+            self.settings['model_mode'] = values['model_mode']
+            self.engine.reload_mode()
         for sk in ('study_block_id', 'study_task_set', 'study_order_row', 'study_pin_model'):
             if sk in values and values[sk] is not None:
-                self.settings[sk] = str(values[sk]).strip()[:64]
+                limit = 512 if sk == 'study_task_set' else 64
+                self.settings[sk] = str(values[sk]).strip()[:limit]
         if not self._ambient_enabled():
             self._restore_display()
             if self._dnd_active:
@@ -1045,7 +1060,7 @@ class AuraController:
                 self._dnd_active = False
                 self._release_held()
             self._active_nudge = None
-        if any(k in values for k in ('study_condition', 'ambient_enabled', 'study_pressure')):
+        if any(k in values for k in ('study_condition', 'ambient_enabled', 'study_pressure', 'model_mode')):
             cur = self.live_state.get()
             if cur is not None:
                 self.publish_live_state(cur.get('features') or {}, self._blocking())
@@ -1106,6 +1121,11 @@ class AuraController:
                 'task_set': self.settings.get('study_task_set', ''),
                 'order_row': self.settings.get('study_order_row', ''),
                 'pinned_model': self.settings.get('study_pin_model', ''),
+                'model_mode': self.engine.model_mode,
+                'model_load_error': self.engine.load_error,
+                'yoked': (self.search_server.hub.yoked_status()
+                          if (self.search_server and getattr(self.search_server, 'hub', None))
+                          else (self._hub.yoked_status() if getattr(self, '_hub', None) else None)),
                 'blinded': self.blinded,
                 'lab_unlocked': self.lab_unlocked,
             },

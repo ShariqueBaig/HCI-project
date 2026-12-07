@@ -257,6 +257,9 @@ export interface AppStatus {
     task_set?: string;
     order_row?: string;
     pinned_model?: string;
+    model_mode?: 'formula' | 'fitted';
+    model_load_error?: string | null;
+    yoked?: { schedule: string[]; index: number; source: string } | null;
     blinded: boolean;
     lab_unlocked: boolean;
   };

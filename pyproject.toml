@@ -54,3 +54,6 @@ Source = "https://github.com/ShariqueBaig/HCI-project"
 [tool.setuptools]
 packages = ["backend", "backend.search", "backend.vision"]
 py-modules = ["run", "plot_session"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

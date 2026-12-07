@@ -1,5 +1,8 @@
 # Aura Search — user study protocol
 
+> [!NOTE]
+> **Canonical Guide:** Use [`EXPERIMENT_EXECUTION_PLAYBOOK.md`](EXPERIMENT_EXECUTION_PLAYBOOK.md) as the authoritative step-by-step guide for Study 0, Study 1, lab station setup, and troubleshooting. This file is kept as a historical companion reference.
+
 Companion to [AURA_SEARCH_PLAN.md](AURA_SEARCH_PLAN.md) (design) and
 [TESTING_FRAMEWORK.md](TESTING_FRAMEWORK.md) (Aura's stress-monitor study). This document
 describes how to run the Aura Search study with the software as built. Every measure listed

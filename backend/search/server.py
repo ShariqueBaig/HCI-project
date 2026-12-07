@@ -187,6 +187,8 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         from backend.search.hub import StateHub
         hub = StateHub(store)
     app.state.hub = hub
+    if controller is not None:
+        controller._hub = hub
     hub.anticipator.listener = research.record_anticipation
     if chain is None:
         from backend.search.providers import ProviderChain
@@ -512,11 +514,28 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     def study_status():
         from backend.study_metrics import SUS_ITEMS
         st = research.status()
-        tasks = [f for f in chain.fixtures.list() if f.get('task')]
+        type_rank = {'explain': 0, 'compare': 1, 'how-to': 2}
+        all_tasks = sorted(
+            [f for f in chain.fixtures.list() if f.get('task')],
+            key=lambda f: (f.get('task_set') or 'ZZ', type_rank.get(f.get('type') or '', 9), f.get('id') or ''),
+        )
+        tasks = list(all_tasks)
         if controller:
             ts = (controller.settings.get('study_task_set') or '').strip()
             if ts:
-                filtered = [f for f in tasks if f.get('task_set') == ts]
+                tokens = [tok.strip() for tok in ts.split(',') if tok.strip()]
+                filtered = []
+                seen = set()
+                for tok in tokens:
+                    tok_low = tok.lower()
+                    tok_up = tok.upper()
+                    for f in all_tasks:
+                        fid = f.get('id') or ''
+                        if fid in seen:
+                            continue
+                        if fid.lower() == tok_low or (f.get('task_set') or '').upper() == tok_up:
+                            filtered.append(f)
+                            seen.add(fid)
                 if filtered:
                     tasks = filtered
             st['pressure'] = controller.settings.get('study_pressure', 'calm')
@@ -556,14 +575,19 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         if 'policies' in body and isinstance(body['policies'], list):
             return hub.set_yoked_schedule(body['policies'], source=body.get('source', 'custom'))
         from backend import research as research_mod
-        sessions = research_mod.list_sessions()
+        sessions = sorted(
+            research_mod.list_sessions(),
+            key=lambda p: (os.path.basename(p), os.path.getmtime(p)),
+        )
         # Extract policies from latest intervention session if requested
         for p in reversed(sessions):
             d = research_mod._read_session_full(p)
             if (d.get('header') or {}).get('condition') == 'intervention' and d.get('search'):
                 pols = [s.get('policy') for s in d['search'] if s.get('policy')]
                 if pols:
-                    return hub.set_yoked_schedule(pols, source=os.path.basename(p))
+                    res = hub.set_yoked_schedule(pols, source=os.path.basename(p))
+                    hub.tick()
+                    return res
         raise HTTPException(status_code=404, detail='No prior intervention session with searches found.')
 
     @app.post('/api/study/task/end')

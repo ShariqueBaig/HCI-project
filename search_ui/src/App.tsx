@@ -279,6 +279,17 @@ export default function App() {
     await refreshNow();
   };
 
+  // Reset per-block manual overrides whenever a recording starts
+  const prevRecordingRef = useRef(false);
+  useEffect(() => {
+    const rec = Boolean(live?.recording);
+    if (rec && !prevRecordingRef.current) {
+      setLocalOverride('');
+      setStandardViewActive(false);
+    }
+    prevRecordingRef.current = rec;
+  }, [live?.recording]);
+
   // Restore layout adaptation automatically when switching back from Control (A) to State-aware (B)
   const prevControlRef = useRef(false);
   useEffect(() => {
@@ -369,7 +380,13 @@ export default function App() {
         </div>
 
         <div className="aura-secondary-chrome flex flex-wrap items-center gap-2">
-          {status !== 'unauthorized' && <CameraToggle face={snap?.camera?.face} />}
+          {status !== 'unauthorized' && (
+            <CameraToggle
+              face={snap?.camera?.face}
+              connected={status === 'live'}
+              active={snap?.camera?.active}
+            />
+          )}
 
           {!blinded && status !== 'unauthorized' && (
             <ViewModeMenu
@@ -548,7 +565,10 @@ export default function App() {
 
             <StudyPanel
               recording={Boolean(live?.recording)}
+              studyKey={`${app?.study.pressure ?? ''}|${app?.study.task_set ?? ''}|${app?.study.block_id ?? ''}`}
               onTaskStart={() => {
+                setLocalOverride('');
+                setStandardViewActive(false);
                 setResult(null);
                 setPartialStageA(null);
                 setQuery('');

@@ -124,6 +124,18 @@ class StressEngine:
         except (TypeError, ValueError):
             return 90
 
+    def reload_mode(self):
+        """Re-read model_mode / model_path from settings at runtime."""
+        self.confidence = None
+        self.abstained = False
+        self.load_error = None
+        self._fitted = None
+        self._score_fitted = None
+        self._abstain_run = 0
+        self.model_mode = 'formula'
+        self._init_fitted()
+        return self.model_mode
+
     # -- fitted model (opt-in via settings['model_mode'] = 'fitted') -------
     def _init_fitted(self):
         """Load the fitted scorer, falling back to the formula if unavailable."""

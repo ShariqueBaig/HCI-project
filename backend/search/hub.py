@@ -73,6 +73,11 @@ class StateHub:
         with self._lock:
             self._yoked_idx = (self._yoked_idx + 1) % len(self._yoked_schedule)
 
+    def reset_yoked(self):
+        with self._lock:
+            self._yoked_idx = 0
+        return self.yoked_status()
+
     # ------------------------------------------------------- simulation --
     def simulate(self, state, duration_s=45.0, now=None):
         """Start (state) or stop (None) a mood simulation. Returns its status."""

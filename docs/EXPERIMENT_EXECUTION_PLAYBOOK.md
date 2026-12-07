@@ -1,13 +1,43 @@
-# Aura UI — Experiment Execution Playbook (Study 0 & Study 1)
+# Aura UI — Master Experiment Guide & Execution Playbook
 
-**Status:** Software instrumentation complete (`161/161` tests passing · `TSC=0`, `BUILD=0` · `12/12` calibrated study fixtures frozen · WCAG `30/30` verified).  
-**Mandatory Gate:** Do **not** recruit or record human participants until **institutional ethics (IRB) approval** from IBA Karachi and **public OSF pre-registration** are finalized.
+> [!IMPORTANT]
+> **Status:** Software instrumentation verified (`193/193` pytest tests passing · `search_ui` `TSC=0`, `BUILD=0` · `12/12` calibrated study fixtures frozen · WCAG `30/30` verified).  
+> **Mandatory Gate:** Do **not** recruit or record human participants until **institutional ethics (IRB) approval** from IBA Karachi and **public OSF pre-registration** are finalized.
+
+This is the **single authoritative guide** for running Aura UI experiments (Study 0, Study 1, and stress-detector calibration). Older documents (`AURA_SEARCH_STUDY_PROTOCOL.md`, `TESTING_FRAMEWORK.md`) are kept as historical references.
 
 ---
 
-## 1. Study Overview & Arm Definitions
+## 1. Why Earlier Attempts Failed & What Was Fixed
 
-| Parameter | Study 0 — Feasibility Pilot (Target: Jan 2027) | Study 1 — Controlled $3 \times 2$ Evaluation |
+If you tried running experiments earlier and ended up with empty exports or invalid detector numbers, here is what went wrong and what is now fixed:
+
+1. **Empty `exports/` folders (0 ticks / 0 searches):**
+   - `export_dataset()` skips incomplete sessions (those without a closing `summary` record) by default. Stopping or closing the app without clicking **Stop Recording → Save & Finalize** in the **Finish Recorded Session** modal leaves the `.jsonl` unfinalized.
+   - *Fixes applied:* Lab Console now flushes your text inputs (`Task Set / Task ID(s)`, `Block ID`, `Order Row`, `Pinned Model`) automatically when you click **Start Recording**, shows a live **Pre-Flight Check** strip, and warns if a recording is still pending finalization.
+2. **Task filtering & survey-loss friction:**
+   - Study 0 requires **2 specific tasks** from `S1` or `S2`, and Study 1 requires **1 specific task** per block. Previously `Task Set` only accepted `S1`–`S4` (showing 3 tasks) and truncated strings at 64 chars.
+   - *Fixes applied:* `Task Set or Task ID(s)` now accepts `S1`–`S4`, a single task ID, or comma-separated task IDs (up to 512 chars), and `StudyPanel` shows `Done ✓` badges plus a recovery banner if a post-task survey modal is accidentally closed.
+3. **Block-to-block carryover & C3 Yoked bugs:**
+   - Starting a new block now automatically clears any prior `Standard view` / manual view override, cancels any leftover mood simulation/demo, and resets the C3 yoked schedule index to step 0.
+   - **Sync from latest C2** now sorts sessions chronologically by filename/mtime instead of alphabetical pseudonym hash.
+4. **Phase 3 stress-detector audit findings (`docs/PILOT_AUDIT.md`):**
+   - The original `formula` detector scored **AUC 0.25** on real people (reading 0.0 in pressure blocks and peaking during calm copy-typing).
+   - The Phase 3 `fitted` model is available as an opt-in **Detector Mode** (`formula` vs. `fitted`) in **Lab Console → Engine**, and `model_mode` is now logged into `sessions.csv` for provenance. Note: `state_fusion.py` thresholds (`60`, `45`, `30`) were tuned for the `formula` scale; keep `formula` as the default for Study 0/1 unless explicitly testing `fitted`.
+
+---
+
+## 2. Experiment Tracks Overview
+
+| Track | Purpose | Status & Recommendation |
+|---|---|---|
+| **Study 0 — Feasibility Pilot** ($N = 8\text{--}12$, ~18–20 min) | Test manipulation check, adaptation dosage, and power calibration for state-aware search (`C1` vs. `C2` under 2-min pressure). | **Recommended immediate next step** (after IRB + OSF). |
+| **Study 1 — Controlled $3 \times 2$ Evaluation** ($N = 36$, ~30–35 min) | Full confirmatory evaluation across `C1` (Prompt-only), `C2` (State-aware), and `C3` (Yoked replay) × `Calm` vs. `2m Timer`. | Primary evaluation protocol once Study 0 confirms dosage & timing. |
+| **Stress-Detector Calibration (`study-site/`)** | Standalone browser stressor task + 3 Hz daemon for refitting `StressEngine`. | **Needs protocol revision before re-running** (must counterbalance section order, add typed answers to timed/pressure blocks, and capture direction reversals/pauses in `TelemetryDaemon` — see `docs/PILOT_AUDIT.md` §6). |
+
+### Study 0 vs. Study 1 Parameters
+
+| Parameter | Study 0 — Feasibility Pilot | Study 1 — Controlled $3 \times 2$ Evaluation |
 |---|---|---|
 | **Sample Size & Design** | $N = 8\text{--}12$, within-subjects ($2$ blocks/participant) | $N = 36$, within-subjects $3 \times 2$ ($6$ blocks/participant) |
 | **Session Duration** | **~18–20 minutes** | **~30–35 minutes** (including breaks & 5-min debrief) |
@@ -17,54 +47,58 @@
 | **SUS Administration** | $2\times$ (once per block) | **$3\times$** (once per interface arm: after `B2`, `B4`, and `B6`) |
 | **Primary Outputs** | Manipulation check, adaptation dosage, power calibration | Accuracy/min, Raw NASA-TLX, SUS, TOST non-inferiority, SAM, control/trust |
 
-### Minute-by-Minute Time Budget
-- **Study 0 (~18–20 min):** Onboarding, Consent v4, 30 s calibration & 1 warm-up (`5 min`) → Block 1 (`2 tasks × ~2.5 min = 5 min`, incl. surveys + SUS) → Washout break (`1 min`) → Block 2 (`5 min`) → Brief wrap-up (`2–3 min`).
-- **Study 1 (~30–35 min):** Onboarding, Consent v4, 30 s calibration & 1 warm-up (`5 min`) → 3 interface arms × (`Calm task ~3 min` + `2m Timed task ~2.5 min` + `1× SUS ~1 min` + `60 s break` = `~7.5 min/arm`, `22.5 min` total) → Focused debrief (`5 min`).
-
 ### Arm Definitions in Aura UI
-- **C1 · Prompt-only (`control`):** Renders every query using the deterministic `neutral` (`Standard`) policy; Stage~B receives zero user-state signals; ambient OS interventions stay off; state fusion and `Anticipator` execute silently to log `counterfactual` events.
-- **C2 · State-aware (`intervention`):** Adapts presentation tokens, widget topology, and silent-by-default mixed-initiative offers according to committed `StateHub` state (`overwhelmed`, `disoriented`, `fatigued`, `energized`, `focused`), while Stage~A facts remain invariant.
+- **C1 · Prompt-only (`control`):** Renders every query using the deterministic `neutral` (`Standard`) policy; Stage B receives zero user-state signals; ambient OS interventions stay off; state fusion and `Anticipator` execute silently to log `counterfactual` events.
+- **C2 · State-aware (`intervention`):** Adapts presentation tokens, widget topology, and silent-by-default mixed-initiative offers according to committed `StateHub` state (`overwhelmed`, `disoriented`, `fatigued`, `energized`, `focused`), while Stage A facts remain invariant.
 - **C3 · Yoked replay (`yoked`):** Replays a prior participant's **C2** search policy sequence via `/api/app/study/yoked` with matched adaptation cadence and zero coupling to the current participant's interaction state.
 
 Across **all** arms (`C1`, `C2`, `C3`), **Isolate Search Study (Ambient OS Off)** (`ambient_enabled = false`) **must be active** so desktop brightness dimming, color warmth, Do-Not-Disturb, and corner breathing popups never confound search-interface effects.
 
 ---
 
-## 2. Pre-Flight Lab Station Setup & Daily Verification
+## 3. Pre-Flight Station Setup & Mandatory 2-Minute Dry Run
 
-Run this checklist once before the first participant each day and verify item 5 before every participant arrives:
+Run this checklist before the first participant each day:
 
-1. **Software & Fixture Integrity Check:**
+1. **Software, Tests & Study-Readiness Check:**
    ```powershell
    cd "d:\OneDrive - Institute of Business Administration\Sharique\sem7\HCI\HCI project"
-   python -m unittest discover -s tests -q
+   python -m pytest -q
+   python tools/lab_setup.py check
    ```
-   - Confirm **`Ran 161 tests ... OK`**.
-   - Confirm all `12` JSON files exist in `search_fixtures/` with frozen `stageA` (`used_llm: true`) and `3`-item `answer_key`.
-   - Confirm `search_ui/dist/index.html` is up to date (run `npm run build` in `search_ui/` if frontend files changed).
-2. **API Key & Model Check:**
-   - Ensure `secrets.json` sits in the workspace root with a valid `openrouter_api_key`.
-   - Because all `12` fixtures contain recorded sources and frozen Stage~A claims, Tavily calls are unnecessary during sessions.
-   - Stage~B must remain pinned to **`openai/gpt-4.1-nano`** (`temperature = 0.0`) in **Lab Console → Study → Pinned Stage B Model**.
-3. **Standardized Lab Workstation State:**
-   - Windows 10/11 desktop, external wired mouse and full-size keyboard on fixed desk position, display scaling fixed (`100%` or `125%`, documented once).
+   - Confirm **`193 passed`** (no errors).
+   - Confirm `lab_setup.py check` reports `[ok]` for: shared lab salt, participant code & consent, `12/12` frozen fixtures, `search_ui/dist/index.html`, `secrets.json` (`openrouter_api_key`), and Firestore write test.
+   - If you ever edit `search_ui/src/`, rebuild first: `cd search_ui; npm run build; cd ..`.
+2. **Standardized Lab Workstation State:**
+   - Windows 10/11 desktop, external wired mouse and full-size keyboard on fixed desk position, display scaling fixed (`100%` or `125%`).
    - Enable Windows **Focus Assist / Do Not Disturb** (`Alarms only`) and pause Windows Updates/cloud sync popups.
-   - Keep webcam **disconnected or covered** unless running the explicit webcam-validation sub-protocol; behavioral telemetry (`TelemetryDaemon` + search-box typing + interaction events) runs without camera permission.
-   - Confirm Aura UI theme is set to **Warm Paper** (`light`, default positive polarity).
-4. **Launch in Lab Mode:**
+   - Keep webcam **disconnected or covered** unless running an explicit webcam sub-protocol.
+   - Confirm Aura UI theme is **Light** (Warm Paper default positive polarity) and Stage B model is pinned to **`openai/gpt-4.1-nano`**.
+3. **Mandatory 2-Minute Self Dry-Run (Before Recruiting `P01`):**
+   Verify the entire pipeline end-to-end once on the station using a test code:
    ```powershell
+   python tools/lab_setup.py prepare --code DRYRUN01 --condition intervention --isolate-search --pressure pressure --block-id P-B1 --task-set how-does-caffeine-affect-sleep --order-row 1 --skip-sync-check
    python run.py --lab
    ```
-   - Opens PyWebView + embedded FastAPI server (`127.0.0.1`) with the Lab Console drawer accessible via header button or **`Ctrl+Shift+L`**.
-5. **Crosswalk Hygiene:**
-   - Maintain a **locked, offline spreadsheet** (on paper or encrypted admin-only file outside the repository) mapping `Participant ID (P01..P36)` ↔ assigned `order_row` ↔ participant code entered into Aura UI. Never store participant names inside Aura UI or the repo.
+   1. In Aura UI, complete **Setup** (Consent v4 + 30s calibration or skip calibration for dry-run).
+   2. Open **Lab (`Ctrl+Shift+L`) → Study** → verify all **Pre-Flight Check** pills are green (`Consent: OK`, `Ambient: Isolated ✓`, `P-B1 · 1`) → click **Start Recording**.
+   3. In **Study Tasks**, click **Start** on the task → type a search query and press Enter → wait for results → click **I'm done** → fill in an answer (`>= 5` chars), all Likert/SAM/NASA-TLX items, and **Submit** → open **Usability questionnaire (SUS)** and submit.
+   4. Open **Lab (`Ctrl+Shift+L`) → Study → Stop Recording** → set ratings in **Finish Recorded Session** → click **Save & Finalize**.
+   5. In **Lab → Study → Data Integrity & Export**, click **Export CSVs to Folder** and confirm `sessions >= 1`, `ticks > 0`, `searches >= 1`, `tasks >= 2`, `surveys >= 2`, and `SHA-256 Verified ✓`.
+   6. Clean up before `P01`:
+      ```powershell
+      python tools/lab_setup.py reset
+      ```
 
 ---
 
-## 3. Counterbalancing & Assignment Schedules
+## 4. Counterbalancing & Exact Task-Filter Schedules
 
-### 3.1 Study 0 — Pilot Schedule ($N = 8\text{--}12$, Cycle Rows 1–4)
-Every pilot block runs under **2-min Timer (`pressure`)** using **2 tasks per block** drawn from **`S1`** (`how-does-caffeine-affect-sleep`, `solid-state-drive-vs-hard-disk-drive`) and **`S2`** (`how-does-mri-imaging-work`, `how-to-perform-cpr-adult`), for $4$ tasks total (~18–20 min/participant).
+### 4.1 Study 0 — Pilot Schedule ($N = 8\text{--}12$, Cycle Rows 1–4)
+Every pilot block runs under **2-min Timer (`pressure`)** using **2 tasks per block**. Copy-paste the exact **`Task Set or Task ID(s)`** filter below into Lab Console so only the 2 assigned tasks appear:
+
+- **`S1` filter (2 tasks):** `how-does-caffeine-affect-sleep,solid-state-drive-vs-hard-disk-drive`
+- **`S2` filter (2 tasks):** `how-does-mri-imaging-work,how-to-perform-cpr-adult`
 
 | Row (P# mod 4) | Block 1 (`P-B1`) | Block 2 (`P-B2`) |
 |---|---|---|
@@ -73,12 +107,12 @@ Every pilot block runs under **2-min Timer (`pressure`)** using **2 tasks per bl
 | **3** | `C1 · Prompt-only` · `S2` (2 tasks) · `2m Timer` | `C2 · State-aware` · `S1` (2 tasks) · `2m Timer` |
 | **4** | `C2 · State-aware` · `S2` (2 tasks) · `2m Timer` | `C1 · Prompt-only` · `S1` (2 tasks) · `2m Timer` |
 
-### 3.2 Study 1 — Controlled $3 \times 2$ Latin-Square Schedule ($N = 36$, Cycle Rows `R1`–`R6`)
-To respect participant time (~30–35 min) while preserving full within-subjects power across all $6$ cells, each participant completes **1 task per cell = 6 tasks total** ($216$ trials across $N = 36$; $36$ observations per cell). All $12$ calibrated fixtures (`S1`–`S4`) remain equally represented via two balanced 6-task forms:
-- **Form A** (Cycles 1, 3, 5: `P01–P06`, `P13–P18`, `P25–P30`): Sets **`S1` + `S2`** (`A1`–`A6`, 2 explain + 2 compare + 2 how-to).
-- **Form B** (Cycles 2, 4, 6: `P07–P12`, `P19–P24`, `P31–P36`): Sets **`S3` + `S4`** (`B1`–`B6`, 2 explain + 2 compare + 2 how-to).
+### 4.2 Study 1 — Controlled $3 \times 2$ Latin-Square Schedule ($N = 36$, Cycle Rows `R1`–`R6`)
+Each participant completes **1 task per cell = 6 tasks total** ($216$ trials across $N = 36$). All $12$ calibrated fixtures (`S1`–`S4`) are balanced via two 6-task forms:
+- **Form A** (Cycles 1, 3, 5: `P01–P06`, `P13–P18`, `P25–P30`): Sets **`S1` + `S2`**
+- **Form B** (Cycles 2, 4, 6: `P07–P12`, `P19–P24`, `P31–P36`): Sets **`S3` + `S4`**
 
-Leave **Task Set (`S1–S4`)** **blank** in the Lab Console during Study 1 so all 12 tasks list, and click **Start** on the single assigned task ID for that block:
+Paste the single assigned `task_id` into **Lab Console → Study → `Task Set or Task ID(s)`** for each block (or leave blank to see all 12 tasks):
 
 | Slot | Form A Task ID (`S1`+`S2`, `type`) | Form B Task ID (`S3`+`S4`, `type`) |
 |---|---|---|
@@ -89,7 +123,7 @@ Leave **Task Set (`S1–S4`)** **blank** in the Lab Console during Study 1 so al
 | **5** | `heat-pump-vs-gas-furnace` (`compare`) | `lcd-vs-oled-display` (`compare`) |
 | **6** | `how-to-perform-cpr-adult` (`how-to`) | `how-to-treat-minor-burn` (`how-to`) |
 
-Every cycle of 6 participants completes one full balanced Latin square across interface arms (`C1`, `C2`, `C3`), pressure order (`Calm` vs. `2m Timer`), and task slots (`1`–`6`). Each participant runs the two pressure blocks of one interface arm consecutively and completes **SUS once at the end of each arm** (after `B2`, `B4`, and `B6` — $3\times$ total):
+Each participant runs the two pressure blocks of one interface arm consecutively and completes **SUS once at the end of each arm** (after `B2`, `B4`, and `B6` — $3\times$ total):
 
 | `order_row` | Arm 1 (`B1`, `B2` + SUS) | Arm 2 (`B3`, `B4` + SUS) | Arm 3 (`B5`, `B6` + SUS) |
 |---|---|---|---|
@@ -100,11 +134,11 @@ Every cycle of 6 participants completes one full balanced Latin square across in
 | **R5** | `C2` Calm (`#5`), `C2` 2m (`#6`) | `C1` Calm (`#1`), `C1` 2m (`#2`) | `C3` Calm (`#3`), `C3` 2m (`#4`) |
 | **R6** | `C3` 2m (`#6`), `C3` Calm (`#1`) | `C2` 2m (`#2`), `C2` Calm (`#3`) | `C1` 2m (`#4`), `C1` Calm (`#5`) |
 
-> **C3 Yoked Pairing Rule:** Click **Sync from latest C2** in Lab Console before starting any `C3` block. Notice that in **`R3`** and **`R6`**, Arm 1 is `C3` before that participant's own `C2` blocks — by design, **Sync from latest C2** pulls from the *preceding participant's* recorded `C2` session (yoked cross-participant control). For **`P01`** (if assigned `R1`), their own `B3`/`B4` `C2` blocks already precede `B5`/`B6` `C3`; if any `C3` runs first, seed 1 pilot `C2` session beforehand.
+> **C3 Yoked Pairing Rule:** Click **Sync from latest C2** in Lab Console before starting any `C3` block (and confirm the schedule label updates). In **`R3`** and **`R6`**, Arm 1 is `C3` before that participant's own `C2` blocks — by design, **Sync from latest C2** pulls from the *preceding participant's* recorded `C2` session. If `R3` or `R6` is the very first session on a fresh machine, run 1 quick pilot `C2` session with at least 1 search beforehand so a `C2` trace exists.
 
 ---
 
-## 4. Minute-by-Minute Facilitator Protocol
+## 5. Minute-by-Minute Facilitator Protocol
 
 ### Phase A — Onboarding, Consent & Calibration (~5 min)
 1. **Welcome & Confidentiality Briefing (verbatim):**
@@ -114,17 +148,18 @@ Every cycle of 6 participants completes one full balanced Latin square across in
 4. **Unrecorded Warm-up Search (1 min):** Have the participant run one quick practice query (e.g., `"why is the sky blue"`) while recording is **OFF**, pointing out source citation chips, the **Standard view** escape button, and the layout proposal bar.
 
 ### Phase B — Pre-Block Facilitator Configuration (~30 s per block)
-Before each block (`B1`–`B6`), ask the participant to look away briefly while you open **Lab Console (`Ctrl+Shift+L`) → Study** and verify **all 7 controls**:
+Before each block (`P-B1`/`P-B2` or `B1`–`B6`), ask the participant to look away briefly while you open **Lab Console (`Ctrl+Shift+L`) → Study** and verify **all 8 controls**:
 1. **Experimental Condition:** Select `C1 · Prompt-only`, `C2 · State-aware`, or `C3 · Yoked replay`.
-   - If `C3`: click **Sync from latest C2** and verify no red error banner appears.
+   - If `C3`: click **Sync from latest C2** and verify the schedule label shows the source filename and step count (no red error banner).
 2. **Isolate Search Study (Ambient OS Off):** Confirm pill reads **`Isolated ✓`** (`ambient_enabled = false`).
-3. **Time Pressure:** Click **`Calm`** (for Calm blocks) or **`2m Timer`** (for Pressure blocks).
-4. **Task Set (S1–S4):**
-   - For **Study 0**: enter `S1` or `S2` matching the counterbalancing row (run the 2 assigned tasks).
-   - For **Study 1**: leave **blank** (so all 12 tasks list) and start the single task ID assigned to that block in Section 3.2.
+3. **Time Pressure:** Click **`Calm`** or **`2m Timer`**.
+4. **Task Set or Task ID(s):**
+   - For **Study 0**: paste the 2-task filter (`how-does-caffeine-affect-sleep,solid-state-drive-vs-hard-disk-drive` for `S1`, or `how-does-mri-imaging-work,how-to-perform-cpr-adult` for `S2`).
+   - For **Study 1**: paste the single assigned `task_id` (or leave blank to show all 12).
 5. **Block ID:** Enter exact code (`P-B1`/`P-B2` for Study 0; `B1`..`B6` for Study 1).
-6. **Pinned Stage B Model:** Confirm **`openai/gpt-4.1-nano`**.
-7. **Start Recording:** Click **Start Recording**. Recording starts immediately and activates **Participant Blinded Mode** (locks Study settings, hides `XAI` / `Sim & Demo` / `Engine` tabs, and replaces mood hints with neutral `"Tailored view"` labels while keeping **Standard view** accessible). Close the drawer.
+6. **Order Row (`R1`–`R6` / `1`–`4`):** Enter the participant's assigned counterbalancing row.
+7. **Pinned Stage B Model & Detector:** Confirm **`openai/gpt-4.1-nano`** and check **Lab → Engine → Stress Detector Mode** (`Formula (default)` unless running a `fitted` comparison).
+8. **Start Recording:** Click **Start Recording**. Recording starts immediately (flushing all text fields automatically), resets any prior view overrides/simulations, and engages **Participant Blinded Mode**. Close the Lab Console drawer.
 
 ### Phase C — Running Tasks Within a Block
 - **Do not coach** search terms or give hints on task answers.
@@ -133,18 +168,18 @@ Before each block (`B1`–`B6`), ask the participant to look away briefly while 
     > *"Click **Start** on [Task Name]. Take your time, search in your own words, read carefully, write a concise answer covering the main points, click **I'm done**, and submit the short post-task rating."*
   - **2m Timer Pressure Block Verbatim Script:**
     > *"Click **Start** on [Task Name]. You have **2 minutes** for this task—the countdown bar at the top shows remaining time and will chime if time expires. Work as quickly and accurately as you can, then submit your written answer and ratings."*
-- Verify the participant enters their written response (`>= 5` characters required when marked completed) and submits all **6 NASA-TLX sliders (0–100)**, **SAM Valence/Arousal/Dominance**, and **Control / Trust / Personalization** items before proceeding.
+- Verify the participant enters their written response (`>= 5` characters required when marked completed) and submits all **6 NASA-TLX sliders (0–100)**, **SAM Valence/Arousal/Dominance**, and **Control / Trust / Personalization** items before proceeding. If they accidentally close the survey modal, click **Complete survey** in the amber banner.
 
 ### Phase D — Arm/Block Closure & Washout (~2 min)
 1. **SUS Timing:**
    - In **Study 0**, ask the participant to click **Usability questionnaire (SUS)** after each block (`P-B1`, `P-B2`).
-   - In **Study 1**, ask the participant to click **Usability questionnaire (SUS)** once at the end of each **interface arm** (i.e., after `B2`, `B4`, and `B6` — $3\times$ total).
-2. Open **Lab Console (`Ctrl+Shift+L`)** (enter facilitator unlock if prompted) → click **Stop Recording**.
-3. Complete the **Finish Recorded Session** wrap-up modal (participant sets end-of-block Stress & Mood `0–10` and optional note → **Save & Finalize**). *Critical: Skipping this modal leaves the session unfinalized.*
-4. Give a **60-second quiet break** between arms (add 30 s if the participant requests a breather after a timed block).
+   - In **Study 1**, ask the participant to click **Usability questionnaire (SUS)** once at the end of each **interface arm** (after `B2`, `B4`, and `B6` — $3\times$ total).
+2. Open **Lab Console (`Ctrl+Shift+L`)** (click **Unlock Lab** if prompted) → click **Stop Recording**.
+3. Complete the **Finish Recorded Session** wrap-up modal (participant sets end-of-block Stress & Mood `0–10` and optional note → **Save & Finalize**). *Critical: Skipping this modal leaves the session unfinalized and excluded from default exports.*
+4. Give a **60-second quiet break** between arms (add 30 s if requested).
 
 ### Phase E — Focused Post-Study Debrief Interview (~5 min)
-Once all blocks are saved and closed, unlock Lab Mode if showing XAI visualizations during debrief, obtain audio-recording permission (optional), and ask these 5 focused questions:
+Once all blocks are saved and closed, unlock Lab Mode if showing XAI visualizations during debrief, obtain audio-recording permission (optional), and ask:
 1. *"Did you notice the layout or amount of detail changing across blocks? What helped or got in the way?"*
 2. *"How did you feel about the timing of layout suggestions—did any appear when you were already mid-read?"*
 3. *"Did you feel in control of the interface, especially with the Standard view and dismiss/undo options?"*
@@ -154,20 +189,35 @@ Once all blocks are saved and closed, unlock Lab Mode if showing XAI visualizati
 
 ---
 
-## 5. Troubleshooting & Incident Recovery
+## 6. Between-Participant Station Turnover (30 Seconds)
 
-| Incident | Expected Behavior / Fix | Facilitator Action |
+After each participant leaves:
+```powershell
+python tools/lab_setup.py verify
+python tools/lab_setup.py reset
+python tools/lab_setup.py prepare --code P02 --condition intervention --isolate-search
+```
+`reset` and `prepare` automatically clear the previous participant's code, journal, Spotify token, typing calibration baseline, and view overrides while preserving all recorded `.jsonl` session files.
+
+---
+
+## 7. Troubleshooting & Failure-Mode Recovery
+
+| Incident | Expected Behavior / Cause | Facilitator Action |
 |---|---|---|
+| **Export shows `0 finalized sessions`** | Recording was not finalized via **Save & Finalize**, or app closed mid-block. | Check **Lab → Study → Data Integrity & Export**. If an incomplete session exists, tick **Include incomplete / unfinalized sessions** to inspect it, and always click **Stop Recording → Save & Finalize** at block end. |
+| **`Consent pseudonym mismatch`** | `participant_code` in settings differs from `data/consent.json` (or `lab_salt.txt` changed). | Open **Setup & Privacy** and click **Update & Continue** (or run `lab_setup.py prepare --code P01`). |
+| **`No prior intervention session with searches found`** | Clicking **Sync from latest C2** before any `C2` session with ≥1 search has been recorded. | Run 1 quick `C2` session with at least 1 search first, then click **Sync from latest C2**. |
 | **Stage B LLM timeout or API error** | `composer.py` falls back deterministically in `< 1 ms` and sets `layout_source = 'template'` in `searches.csv`. | Do not abort unless widespread; note timestamp + `block_id` in session log for sensitivity check. |
+| **Participant accidentally closes Task Survey** | `StudyPanel` keeps `pendingSurvey` and displays an amber **Post-task survey not submitted yet** banner. | Click **Complete survey** in the banner to reopen and submit. |
 | **Participant clicks *Standard view*** | Logs `standard_view` event and stops proactive offers for the active search; UI switches to `neutral`. | **Normal participant agency—do NOT intervene.** |
-| **2-minute timer hits `00:00`** | Plays soft chime (`528 Hz`), shows *"Time up — please finish"*, logs `task_timeout` + `timed_out=True`. | Prompt participant calmly: *"Time is up—please wrap up your answer and click I'm done."* |
-| **App crash or accidental close mid-block** | `.jsonl` file exists on disk without a closing `summary` record (automatically skipped by `export_dataset()`). | Note failed `block_id`, restart `python run.py --lab`, re-apply settings with `block_id` suffix `_retry` (e.g., `B3_retry`). |
-| **Browser/app shows unblinded Lab tab accidentally** | Blinding flag may have been manually unlocked. | Re-lock immediately; log blinding break on admin sheet; exclude subjective ratings if condition identity was exposed. |
+| **2-minute timer hits `00:00`** | Plays soft chime (`528 Hz`), shows *"Time up — please finish"*, logs `task_timeout` + `timed_out=True`. | Prompt calmly: *"Time is up—please wrap up your answer and click I'm done."* |
+| **App crash mid-block** | `.jsonl` exists without closing `summary` record. | Note failed `block_id`, restart `python run.py --lab`, re-apply settings with `block_id` suffix `_retry` (e.g. `B3_retry`). |
 | **Participant requests withdrawal** | Two-step confirmation in `Wellness → Setup & Privacy` deletes local `.jsonl` files and queues cloud erasure. | Destroy participant's paper/offline crosswalk entry immediately. |
 
 ---
 
-## 6. Blind Dual-Rater Answer-Key Grading Rubric (All 12 Tasks)
+## 8. Blind Dual-Rater Answer-Key Grading Rubric (All 12 Tasks)
 
 Export `surveys.csv` and create a **blinded grading sheet** containing only `survey_row_id`, `task_id`, and `answer_text` (strip `condition`, `pressure`, `block_id`, and `pseudonym`). Two independent raters score each answer on a **`0–3` ordinal rubric** (`1` point per accurately stated criterion below; `0.5` allowed for partial/imprecise coverage if pre-agreed, or integer `0–3` strict):
 - Compute inter-rater reliability (**weighted Cohen's $\kappa$** or **two-way random $\text{ICC}(2,1)$**; target $\ge 0.80$).
@@ -190,26 +240,27 @@ Export `surveys.csv` and create a **blinded grading sheet** containing only `sur
 
 ---
 
-## 7. Data Integrity Audit, Export Schema & Statistical Analysis Plan
+## 9. Data Integrity Audit, Export Schema & Statistical Analysis Plan
 
-### 7.1 End-of-Day Integrity Verification & 1-Click Export
+### 9.1 End-of-Day Integrity Verification & 1-Click Export
 At the close of every lab day:
 1. Verify hash-chain integrity on every recorded `.jsonl` file:
    ```powershell
    python -c "from backend import research; print(research.audit())"
    ```
    Confirm `chain_ok: True` and `bad: []`.
-2. Export de-identified CSVs via **Lab Console → Study → Data Integrity & Export** (**Export CSVs to Folder** or **Download .zip**) or `POST /api/app/study/export`. Never export `secrets.json` or the pseudonym salt.
+2. Export de-identified CSVs via **Lab Console → Study → Data Integrity & Export** (**Export CSVs to Folder** or **Download .zip**) or `POST /api/app/study/export`. Never export `secrets.json` or `lab_salt.txt`.
 
-### 7.2 Exported CSV Tables (`backend/research.py`)
-- **`sessions.csv`** (one row per finalized block): `session_id`, `pseudonym`, `condition`, `ambient_enabled`, `pressure`, `block_id`, `task_set`, `order_row`, `pinned_model`, `protocol`, `tick_hz`, `started`, `duration_s`, `ticks`, `score_mean`, `score_peak`, `peak_at_s`, `calm_s`, `mild_s`, `elevated_s`, `episodes`, `breathing`, `notif_held`, `sr_stress`, `sr_valence`, `device`, `journal_note`, `journal_reflection`.
-- **`ticks.csv`** (3 Hz telemetry samples): `session_id`, `t`, `score`, `tier`, `label`, `brightness`, `breathing`, `simulated`, plus 9 numeric keyboard/mouse features.
-- **`searches.csv`** (one row per search execution): `session_id`, `pseudonym`, `condition`, `ambient_enabled`, `pressure`, `block_id`, `t`, `search_id`, `task_id`, `query` (or `query_hash` / `query_words`), `adaptive`, `policy`, `state`, `confidence`, `stress`, `camera`, `camera_valence`, `camera_arousal`, `reformulation`, `query_uncertain`, `provider`, `n_sources`, `n_claims`, `n_claims_shown`, `widgets`, `topology`, `layout_source`, `model_facts`, `model_layout`, `ungrounded_removed`, `evaluative_cells`, `ms_retrieval`, `ms_stageA`, `ms_stageB`, `ms_total`, `typing_kps`, `typing_error_rate`.
-- **`search_events.csv`** (proposals, agency & friction events): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `t`, `kind` (`proposal`, `accept`, `dismiss`, `undo`, `expired`, `counterfactual`, `superseded`, `standard_view`, `adapted_view`, `source_open`, `backtrack`, `followup`, `clarifier`, `facet`, `rage_click`, `hesitation`, `camera_on`, `camera_off`, `task_timeout`, `mood_sim_start`, `mood_sim_stop`), `search_id`, `target`, `from`, `latency_s`, `reason`.
-- **`tasks.csv`** (task lifecycle): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `t`, `event` (`start`, `end`, `abandon`), `task_id`, `task`, `duration_s`, `searches`, `timed_out`.
-- **`surveys.csv`** (post-task & block-end SUS): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `t`, `kind` (`task` or `sus`), `task_id`, `completed`, `sam_valence`, `sam_arousal`, `sam_dominance`, `tlx_mental`, `tlx_physical`, `tlx_temporal`, `tlx_performance`, `tlx_effort`, `tlx_frustration`, `personalization`, `control`, `trust`, `success`, `raw_tlx`, `sus_items`, `sus`, `efficiency`, `effectiveness`, `answer_text`.
+### 9.2 Exported CSV Tables (`backend/research.py`)
+- **`sessions.csv`** (one row per finalized block): `session_id`, `pseudonym`, `condition`, `ambient_enabled`, `pressure`, `block_id`, `task_set`, `order_row`, `pinned_model`, `model_mode`, `protocol`, `tick_hz`, `started`, `ended`, `complete`, `chain_ok`, `demo`, `duration_s`, `ticks`, `score_mean`, `score_peak`, `peak_at_s`, `calm_s`, `mild_s`, `elevated_s`, `episodes`, `breathing`, `notif_held`, `sr_stress`, `sr_valence`, `device`, `journal_note`, `journal_reflection`, `search_searches`, `search_tasks`, `search_surveys`, `search_sus_mean`.
+- **`ticks.csv`** (3 Hz telemetry samples): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `t`, `score`, `tier`, `label`, `brightness`, `breathing`, `simulated`, plus 9 numeric keyboard/mouse features.
+- **`searches.csv`** (one row per search execution): `session_id`, `pseudonym`, `condition`, `ambient_enabled`, `pressure`, `block_id`, `order_row`, `t`, `search_id`, `task_id`, `query` (or `query_hash` / `query_words`), `adaptive`, `policy`, `state`, `confidence`, `stress`, `camera`, `camera_valence`, `camera_arousal`, `reformulation`, `query_uncertain`, `provider`, `source_domains`, `n_sources`, `n_claims`, `claims_shown`, `n_claims_shown`, `widgets`, `topology`, `layout_source`, `model_facts`, `model_layout`, `ungrounded_removed`, `evaluative_cells`, `ms_retrieval`, `ms_stageA`, `ms_stageB`, `ms_total`, `typing_kps`, `typing_error_rate`, `typing_mean_dwell`, `typing_mean_flight`, `typing_std_flight`.
+- **`search_events.csv`** (proposals, agency & friction events): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `order_row`, `t`, `kind` (`proposal`, `accept`, `dismiss`, `undo`, `expired`, `counterfactual`, `superseded`, `standard_view`, `adapted_view`, `source_open`, `backtrack`, `followup`, `clarifier`, `facet`, `rage_click`, `hesitation`, `scroll_thrash`, `hover_abandon`, `camera_on`, `camera_off`, `task_timeout`, `mood_sim_start`, `mood_sim_stop`), `search_id`, `target`, `from`, `latency_s`, `reason`.
+- **`tasks.csv`** (task lifecycle): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `event` (`start`, `end`, `abandon`), `task_id`, `task`, `duration_s`, `searches`, `timed_out`.
+- **`surveys.csv`** (post-task & block-end SUS): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `kind` (`task` or `sus`), `task_id`, `completed`, `sam_valence`, `sam_arousal`, `sam_dominance`, `tlx_mental`, `tlx_physical`, `tlx_temporal`, `tlx_performance`, `tlx_effort`, `tlx_frustration`, `personalization`, `control`, `trust`, `success`, `raw_tlx`, `sus_items`, `sus`, `efficiency`, `effectiveness`, `answer_text`.
+- **`export_manifest.json`**: Export summary, `all_chains_ok`, counts per table, and privacy attestation.
 
-### 7.3 Pre-Specified Exclusions & Analysis Pipeline
+### 9.3 Pre-Specified Exclusions & Analysis Pipeline
 - **Data Cleaning Exclusions:** Drop any block missing `summary`, any search overlapping a `mood_sim_start`–`mood_sim_stop` window (`search_events.csv`), and any block with `> 20 s` unrecovered API/hardware outage logged by the facilitator. Check manipulation integrity via `pressure` vs. `calm` differences on `ticks.csv` stress, SAM arousal, and `tlx_temporal`.
 - **Primary Confirmatory Models (`lme4` in R / `statsmodels`):**
   ```r

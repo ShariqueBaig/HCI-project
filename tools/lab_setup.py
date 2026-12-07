@@ -260,6 +260,50 @@ def cmd_check(args):
     except Exception:
         pass
 
+    print('\nStudy readiness')
+    study_ok = True
+    fx_dir = os.path.join(DATA_DIR, 'search_fixtures')
+    fx_files = [f for f in os.listdir(fx_dir) if f.endswith('.json')] if os.path.isdir(fx_dir) else []
+    fx_valid = 0
+    for fn in fx_files:
+        try:
+            with open(os.path.join(fx_dir, fn), encoding='utf-8') as f:
+                fx = json.load(f)
+            sa = fx.get('stageA') or {}
+            if sa.get('used_llm') and len(fx.get('answer_key') or []) >= 3:
+                fx_valid += 1
+        except Exception:
+            pass
+    if len(fx_files) >= 12 and fx_valid >= 12:
+        ok(f'study fixtures: {fx_valid}/12 frozen Stage A + 3-item answer_key')
+    else:
+        bad(f'study fixtures incomplete ({fx_valid} valid of {len(fx_files)} found in {fx_dir})')
+        study_ok = False
+
+    dist_index = os.path.join(DATA_DIR, 'search_ui', 'dist', 'index.html')
+    if os.path.isfile(dist_index):
+        ok('frontend build: search_ui/dist/index.html present')
+    else:
+        bad('frontend build missing: run "cd search_ui && npm run build"')
+        study_ok = False
+
+    sec_path = os.path.join(DATA_DIR, 'secrets.json')
+    has_or_key = False
+    if os.path.isfile(sec_path):
+        try:
+            with open(sec_path, encoding='utf-8') as f:
+                sec = json.load(f)
+            val = str(sec.get('openrouter_api_key') or '').strip()
+            has_or_key = bool(val) and not val.startswith('YOUR_')
+        except Exception:
+            pass
+    if has_or_key:
+        ok('secrets.json: openrouter_api_key configured')
+    else:
+        warn('secrets.json: openrouter_api_key missing (Stage B will fall back to templates)')
+    print('  ambient    :', 'enabled' if settings.get('ambient_enabled', True) else 'isolated (off)')
+    print('  detector   :', settings.get('model_mode', 'formula'), '| pinned:', settings.get('study_pin_model', 'openai/gpt-4.1-nano'))
+
     rows = sorted(session_rows(), key=lambda r: os.path.getmtime(r[0]), reverse=True)[:5]
     print('\nSessions recorded on this station')
     if not rows:
@@ -270,8 +314,8 @@ def cmd_check(args):
                  ('named, NOT uploaded' if finished else 'named, unfinished'))
         print('  {}  {:>6} ticks  {}'.format(name, n_ticks, state))
 
-    if named and wrote:
-        print('\n[ok] this station is named and can write to Firestore')
+    if named and wrote and study_ok:
+        print('\n[ok] this station is named, study-ready, and can write to Firestore')
         return 0
     print('\n[FAIL] fix the items marked above before the participant arrives')
     return 1
@@ -330,8 +374,31 @@ def cmd_prepare(args):
     settings = load_settings()
     settings['participant_code'] = code
     settings['study_condition'] = args.condition
+    if getattr(args, 'isolate_search', False):
+        settings['ambient_enabled'] = False
+    if getattr(args, 'pressure', None):
+        settings['study_pressure'] = args.pressure
+    if getattr(args, 'block_id', None) is not None:
+        settings['study_block_id'] = args.block_id.strip()
+    if getattr(args, 'task_set', None) is not None:
+        settings['study_task_set'] = args.task_set.strip()
+    if getattr(args, 'order_row', None) is not None:
+        settings['study_order_row'] = args.order_row.strip()
+    if not getattr(args, 'keep_calibration', False):
+        settings.update({
+            'is_calibrated': 0,
+            'baseline_cov': 0.0,
+            'baseline_err': 0.0,
+            'baseline_kps': 0.0,
+            'baseline_dwell': 0.0,
+            'onboarding_complete': False,
+            'view_mode_override': '',
+            'auto_adapt': True,
+            'theme': 'light',
+        })
     save_settings(settings)
-    ok('settings: participant {} · condition {}'.format(code, args.condition))
+    ok('settings: participant {} · condition {} · ambient {}'.format(
+        code, args.condition, 'isolated' if not settings.get('ambient_enabled', True) else 'on'))
 
     pseudo = research.pseudonym(code)
     print('\n  pseudonym  :', pseudo)
@@ -342,13 +409,13 @@ def cmd_prepare(args):
         except Exception as e:
             bad('Firestore check failed: {}'.format(e))
             return 1
-    print('\n  Hand the machine over. Participant checklist:')
-    print('    1. Launch Aura UI.')
-    print('    2. Tick "Record session" when the task starts.')
-    print('    3. Windows system volume is already the audio path - only link')
-    print('       Spotify if this participant asked to and the account is allowlisted.')
-    print('    4. Finish: Journal -> ratings -> Save entry.')
-    print('    5. Then run: python tools/lab_setup.py verify')
+    print('\n  Hand the machine over. Aura v2 facilitator/participant checklist:')
+    print('    1. Launch Aura UI: python run.py --lab (or AuraUI.exe).')
+    print('    2. Complete Setup wizard: Consent v4 + 30s Rhythm Calibration + Comfort.')
+    print('    3. Open Lab Console (Ctrl+Shift+L) -> Study: verify condition, Isolated ✓, pressure, block_id, order_row.')
+    print('    4. Click Start Recording (locks Participant Blinded Mode).')
+    print('    5. After block tasks + SUS: Stop Recording -> Save & Finalize.')
+    print('    6. Verify & export: python tools/lab_setup.py verify')
     return 0
 
 
@@ -384,9 +451,22 @@ def cmd_verify(args):
 def cmd_reset(args):
     print('Resetting station between participants')
     settings = load_settings()
-    settings['participant_code'] = ''
+    settings.update({
+        'participant_code': '',
+        'is_calibrated': 0,
+        'baseline_cov': 0.0,
+        'baseline_err': 0.0,
+        'baseline_kps': 0.0,
+        'baseline_dwell': 0.0,
+        'onboarding_complete': False,
+        'view_mode_override': '',
+        'auto_adapt': True,
+        'study_block_id': '',
+        'study_task_set': '',
+        'study_order_row': '',
+    })
     save_settings(settings)
-    ok('participant code cleared')
+    ok('participant code, calibration baselines, and study block metadata cleared')
     ok('Spotify login forgotten' if clear_spotify_login() else 'no Spotify login to clear')
     try:
         os.remove(journal.JOURNAL_FILE)
@@ -432,8 +512,17 @@ def main(argv=None):
 
     p = sub.add_parser('prepare', help='set up this station for one participant')
     p.add_argument('--code', required=True, help='participant code, e.g. P01')
-    p.add_argument('--condition', default='intervention', choices=['intervention', 'control'],
+    p.add_argument('--condition', default='intervention', choices=['intervention', 'control', 'yoked'],
                    help='study arm recorded with the session')
+    p.add_argument('--isolate-search', action='store_true',
+                   help='set ambient_enabled=False so OS dimming/DND/nudges stay off')
+    p.add_argument('--pressure', choices=['calm', 'pressure'], default=None,
+                   help='set study_pressure (calm or 2-min pressure timer)')
+    p.add_argument('--block-id', default=None, help='set study_block_id (e.g. P-B1 or B1)')
+    p.add_argument('--task-set', default=None, help='set study_task_set (e.g. S1 or comma-separated task IDs)')
+    p.add_argument('--order-row', default=None, help='set study_order_row (e.g. R1..R6)')
+    p.add_argument('--keep-calibration', action='store_true',
+                   help='keep existing typing baseline instead of resetting for a new participant')
     p.add_argument('--force', action='store_true', help='prepare even if uploads are pending')
     p.add_argument('--skip-sync-check', action='store_true', help='do not test Firestore now')
     p.set_defaults(func=cmd_prepare)
