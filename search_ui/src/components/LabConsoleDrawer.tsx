@@ -4,7 +4,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { apiGet, apiPost, TOKEN } from '../api';
 import { LAB_STATE_LABEL } from '../modes';
-import type { AppStatus, HciState, LiveState, StateSnapshot } from '../types';
+import type { AppStatus, HciState, LiveState, StateSnapshot, StudyStatus } from '../types';
 import { XaiPanel } from './XaiPanel';
 
 interface StudyAudit {
@@ -88,6 +88,7 @@ export function LabConsoleDrawer({
   const [orderRow, setOrderRow] = useState('');
   const [pinnedModel, setPinnedModel] = useState('openai/gpt-4.1-nano');
   const [err, setErr] = useState<string | null>(null);
+  const [stopWarning, setStopWarning] = useState<{ activeTask: string | null; incompleteTasks: string[] } | null>(null);
 
   const refreshAudit = useCallback(() => {
     apiGet<StudyAudit>('/api/app/study/audit').then(setAudit).catch(() => undefined);
@@ -124,10 +125,37 @@ export function LabConsoleDrawer({
 
   const blinded = Boolean(app?.study.blinded);
 
+  const finishStopRecording = async () => {
+    setErr(null);
+    setStopWarning(null);
+    try {
+      await apiPost('/api/app/recording/stop', {});
+      onRefresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
   const toggleRecording = async () => {
     setErr(null);
     try {
       if (app?.recording.recording) {
+        try {
+          const st = await apiGet<StudyStatus>('/api/study');
+          const doneIds = new Set(st.completed_task_ids ?? []);
+          const incompleteTasks = (st.tasks ?? [])
+            .filter((t) => !doneIds.has(t.id))
+            .map((t) => t.task || t.id);
+          if (st.task || incompleteTasks.length > 0) {
+            setStopWarning({
+              activeTask: st.task ? st.task.task : null,
+              incompleteTasks,
+            });
+            return;
+          }
+        } catch {
+          /* if /api/study fails, fall through to stop */
+        }
         await apiPost('/api/app/recording/stop', {});
       } else {
         await apiPost('/api/app/settings', {
@@ -843,6 +871,63 @@ export function LabConsoleDrawer({
           </div>
         </div>
       </div>
+
+      {stopWarning && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Incomplete study tasks"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border p-5 shadow-2xl"
+            style={{ borderColor: 'var(--aura-mild)', background: 'var(--aura-surface)' }}
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle size={20} className="mt-0.5 shrink-0" style={{ color: 'var(--aura-mild)' }} aria-hidden />
+              <div className="space-y-2 text-sm">
+                <h3 className="text-base font-semibold">Incomplete task reminder</h3>
+                <p className="text-xs" style={{ color: 'var(--aura-muted)' }}>
+                  You still have unfinished study task(s) in this block. Stopping recording now will leave them incomplete.
+                </p>
+                {stopWarning.activeTask && (
+                  <p className="rounded-lg border px-2.5 py-1.5 text-xs" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)' }}>
+                    <strong>Currently running:</strong> {stopWarning.activeTask}
+                  </p>
+                )}
+                {stopWarning.incompleteTasks.length > 0 && (
+                  <div className="rounded-lg border px-2.5 py-2 text-xs" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)' }}>
+                    <p className="mb-1 font-medium">Not yet completed:</p>
+                    <ul className="list-disc space-y-0.5 pl-4" style={{ color: 'var(--aura-muted)' }}>
+                      {stopWarning.incompleteTasks.map((name) => (
+                        <li key={name}>{name}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setStopWarning(null)}
+                className="aura-target rounded-xl px-4 text-xs font-medium"
+                style={{ background: 'var(--aura-calm)', color: 'var(--aura-bg)' }}
+              >
+                Go Back &amp; Finish
+              </button>
+              <button
+                type="button"
+                onClick={() => void finishStopRecording()}
+                className="aura-target rounded-xl border px-3.5 text-xs font-medium"
+                style={{ borderColor: 'var(--aura-elev)', color: 'var(--aura-elev)' }}
+              >
+                Stop Recording Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

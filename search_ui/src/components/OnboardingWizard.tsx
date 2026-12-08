@@ -86,6 +86,15 @@ export function OnboardingWizard({
     return undefined;
   }, [calib?.active]);
 
+  // Poll calibration status while active so timer, progress bar, and collected samples update live
+  useEffect(() => {
+    if (!calib?.active) return;
+    const id = window.setInterval(() => {
+      onRefresh();
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [calib?.active, onRefresh]);
+
   // Periodically ship calibration typing samples while active
   useEffect(() => {
     if (!calib?.active) return;
@@ -113,10 +122,10 @@ export function OnboardingWizard({
         mean_flight: mf,
         std_flight: sf,
         flight_count: flights.length,
-      }).catch(() => undefined);
+      }).then(() => onRefresh()).catch(() => undefined);
     }, 1000);
     return () => window.clearInterval(id);
-  }, [calib?.active]);
+  }, [calib?.active, onRefresh]);
 
   const saveConsent = async () => {
     setErr(null);
@@ -444,7 +453,7 @@ export function OnboardingWizard({
               <div className="flex justify-between text-xs" style={{ color: 'var(--aura-muted)' }}>
                 <span>
                   {calib?.active
-                    ? `${Math.ceil(calib.remaining_s)}s remaining · ${calib.samples} samples captured`
+                    ? `${Math.ceil(calib.remaining_s)}s remaining · ${calib.samples} samples captured · ${typed.length} chars`
                     : calib?.status === 'done'
                     ? `Calibrated (${calib.baselines.kps.toFixed(1)} keys/s baseline)`
                     : calib?.message || 'Ready when you are'}
@@ -455,6 +464,36 @@ export function OnboardingWizard({
                   </span>
                 )}
               </div>
+              {(calib?.active || calib?.calibrated) && (
+                <div className="grid grid-cols-2 gap-2 rounded-xl border px-3 py-2 text-[11px] sm:grid-cols-4" style={{ borderColor: 'var(--aura-border)', background: 'var(--aura-surface-elev)', color: 'var(--aura-muted)' }}>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider" style={{ color: 'var(--aura-subtle)' }}>Speed</span>
+                    <strong className="tabular-nums" style={{ color: 'var(--aura-text)' }}>
+                      {calib?.active ? `${liveWpm} WPM` : `${calib.baselines.kps.toFixed(1)} keys/s`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider" style={{ color: 'var(--aura-subtle)' }}>Dwell</span>
+                    <strong className="tabular-nums" style={{ color: 'var(--aura-text)' }}>
+                      {calib.baselines.dwell > 0 ? `${Math.round(calib.baselines.dwell * 1000)} ms` : 'collecting…'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider" style={{ color: 'var(--aura-subtle)' }}>Rhythm CoV</span>
+                    <strong className="tabular-nums" style={{ color: 'var(--aura-text)' }}>
+                      {calib.baselines.cov > 0 ? calib.baselines.cov.toFixed(3) : 'collecting…'}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] uppercase tracking-wider" style={{ color: 'var(--aura-subtle)' }}>
+                      {calib?.active ? 'Samples' : 'Error rate'}
+                    </span>
+                    <strong className="tabular-nums" style={{ color: 'var(--aura-text)' }}>
+                      {calib?.active ? `${calib.samples} captured` : `${(calib.baselines.err * 100).toFixed(1)}%`}
+                    </strong>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap justify-between gap-2 pt-2">

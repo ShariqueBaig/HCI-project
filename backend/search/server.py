@@ -393,7 +393,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             t0 = time.perf_counter()
             yield emit({'event': 'stage', 'stage': 'retrieving', 'message': 'Searching sources…'})
             try:
-                res = await asyncio.to_thread(chain.search, query, research.active_task_id())
+                res = await asyncio.to_thread(chain.search, query, task_id=research.active_task_id())
             except Exception as e:
                 yield emit({'event': 'error', 'detail': 'search failed: {}'.format(str(e)[:200])})
                 return

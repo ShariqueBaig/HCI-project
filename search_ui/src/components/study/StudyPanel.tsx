@@ -29,6 +29,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
   const [pendingSurvey, setPendingSurvey] = useState<(StudyTask & { duration_s: number }) | null>(null);
   const [surveyOpen, setSurveyOpen] = useState(false);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [susDone, setSusDone] = useState(false);
   const [sus, setSus] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -41,6 +42,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
   useEffect(refresh, [refresh, recording, studyKey]);
   useEffect(() => {
     setCompletedIds([]);
+    setSusDone(false);
     setPendingSurvey(null);
     setSurveyOpen(false);
   }, [recording]);
@@ -101,8 +103,11 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
         }
         setPendingSurvey(null);
         setSurveyOpen(false);
+        refresh();
       } else {
+        setSusDone(true);
         setSus(false);
+        refresh();
       }
     } finally {
       setBusy(false);
@@ -128,16 +133,6 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
             </span>
           )}
         </h2>
-        {!t && (
-          <button
-            type="button"
-            onClick={() => setSus(true)}
-            className="aura-target rounded-lg border text-xs hover:border-[var(--aura-calm)]"
-            style={{ borderColor: 'var(--aura-border-interactive)' }}
-          >
-            Usability questionnaire (SUS)
-          </button>
-        )}
       </div>
 
       {t ? (
@@ -181,7 +176,8 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
       ) : (
         <ul className="space-y-2">
           {st.tasks.map((f) => {
-            const done = completedIds.includes(f.id);
+            const done = completedIds.includes(f.id) || (st.completed_task_ids?.includes(f.id) ?? false);
+            const surveyPending = pendingSurvey?.id === f.id;
             return (
               <li key={f.id} className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
@@ -192,11 +188,15 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
                     </span>
                   )}
                 </span>
-                {done && (
-                  <span className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-calm)' }}>
-                    <Check size={11} aria-hidden /> Done
+                {done ? (
+                  <span className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-calm)' }}>
+                    <Check size={11} aria-hidden /> Completed
                   </span>
-                )}
+                ) : surveyPending ? (
+                  <span className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-surface-elev)', color: 'var(--aura-mild)' }}>
+                    <AlertTriangle size={11} aria-hidden /> Survey pending
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   disabled={busy}
@@ -204,12 +204,34 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
                   className="aura-target flex items-center gap-1.5 rounded-lg border text-xs hover:border-[var(--aura-calm)] disabled:opacity-50"
                   style={{ borderColor: 'var(--aura-border-interactive)' }}
                 >
-                  <Play size={12} aria-hidden /> Start
+                  <Play size={12} aria-hidden /> {done ? 'Redo' : 'Start'}
                 </button>
               </li>
             );
           })}
         </ul>
+      )}
+      {!t && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: 'var(--aura-border)' }}>
+          <span className="text-xs" style={{ color: 'var(--aura-muted)' }}>
+            After completing the tasks above, fill out the usability questionnaire:
+          </span>
+          <div className="flex items-center gap-2">
+            {(susDone || st.sus_done) && (
+              <span className="flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-calm)' }}>
+                <Check size={11} aria-hidden /> Completed
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSus(true)}
+              className="aura-target rounded-lg border px-3 text-xs font-medium hover:border-[var(--aura-calm)]"
+              style={{ borderColor: 'var(--aura-border-interactive)' }}
+            >
+              Usability questionnaire (SUS)
+            </button>
+          </div>
+        </div>
       )}
       {pendingSurvey && !surveyOpen && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--aura-mild)', background: 'var(--aura-surface-elev)' }}>

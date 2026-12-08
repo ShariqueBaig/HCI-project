@@ -334,9 +334,12 @@ def cmd_prepare(args):
         cmd_salt_init(argparse.Namespace(force=False))
         warn('remember to copy lab_salt.txt to the other stations')
 
-    # Refuse to walk over sessions that never reached the database.
+    settings = load_settings()
+    same_participant = (settings.get('participant_code') or '').strip().upper() == code
+
+    # Refuse to walk over sessions from a previous participant that never reached the database.
     s = sync()
-    if s.enabled:
+    if s.enabled and not same_participant:
         try:
             pending = s.pending()
         except Exception as e:
@@ -351,18 +354,21 @@ def cmd_prepare(args):
                 print('  (or re-run with --force to prepare anyway)')
                 return 1
 
-    # Previous participant's leftovers.
-    removed_cache = clear_spotify_login()
-    try:
-        if os.path.exists(journal.JOURNAL_FILE):
-            os.remove(journal.JOURNAL_FILE)
-            journal_cleared = True
-        else:
+    if same_participant:
+        ok('same participant ({}) — keeping journal, Spotify & calibration'.format(code))
+    else:
+        # Previous participant's leftovers.
+        removed_cache = clear_spotify_login()
+        try:
+            if os.path.exists(journal.JOURNAL_FILE):
+                os.remove(journal.JOURNAL_FILE)
+                journal_cleared = True
+            else:
+                journal_cleared = False
+        except OSError:
             journal_cleared = False
-    except OSError:
-        journal_cleared = False
-    ok('cleared previous journal' if journal_cleared else 'journal already empty')
-    ok('forgot previous Spotify login' if removed_cache else 'no Spotify login to clear')
+        ok('cleared previous journal' if journal_cleared else 'journal already empty')
+        ok('forgot previous Spotify login' if removed_cache else 'no Spotify login to clear')
 
     try:
         research.give_consent(code, note='lab station prepared')
@@ -371,7 +377,6 @@ def cmd_prepare(args):
         bad('could not write consent: {}'.format(e))
         return 1
 
-    settings = load_settings()
     settings['participant_code'] = code
     settings['study_condition'] = args.condition
     if getattr(args, 'isolate_search', False):
@@ -384,7 +389,11 @@ def cmd_prepare(args):
         settings['study_task_set'] = args.task_set.strip()
     if getattr(args, 'order_row', None) is not None:
         settings['study_order_row'] = args.order_row.strip()
-    if not getattr(args, 'keep_calibration', False):
+    reset_cal = getattr(args, 'reset_calibration', False)
+    keep_cal = getattr(args, 'keep_calibration', False) or (same_participant and not reset_cal)
+    settings['view_mode_override'] = ''
+    settings['auto_adapt'] = True
+    if not keep_cal:
         settings.update({
             'is_calibrated': 0,
             'baseline_cov': 0.0,
@@ -392,8 +401,6 @@ def cmd_prepare(args):
             'baseline_kps': 0.0,
             'baseline_dwell': 0.0,
             'onboarding_complete': False,
-            'view_mode_override': '',
-            'auto_adapt': True,
             'theme': 'light',
         })
     save_settings(settings)
@@ -492,10 +499,188 @@ def cmd_reset(args):
     return 0
 
 
+def print_banner_and_hints():
+    """Print top header, command/code hints, and current station status."""
+    print()
+    print('=' * 68)
+    print('  AURA UI — Lab Station Setup & Pre-Flight Console')
+    print('=' * 68)
+    print('  WHAT EACH COMMAND / CODE DOES:')
+    print('    status     Show data dir, salt, consent, participant, Firebase & audio')
+    print('    check      Verify participant + real Firestore write + 12/12 fixtures')
+    print('    prepare    Seed participant code, consent, condition & block settings')
+    print('    verify     Confirm every finished session uploaded to Firestore')
+    print('    reset      Clear participant code, calibration, journal & Spotify')
+    print('    salt-init  Generate shared lab_salt.txt once (copy to all stations)')
+    print()
+    print('  STUDY CODES:')
+    print('    Conditions : C1 = control (Prompt-only) | C2 = intervention (State-aware)')
+    print('                 C3 = yoked (Yoked replay)')
+    print('    Pressure   : calm (untimed) | pressure (2m Timer)')
+    print('    CLI syntax : python tools/lab_setup.py <command> [options]')
+    print('=' * 68)
+    print()
+    cmd_status(argparse.Namespace())
+
+
+def _prompt_choice(prompt_text, valid_map, default_key=None):
+    """Prompt until user enters a valid key in valid_map (or default_key on Enter)."""
+    while True:
+        raw = input(prompt_text).strip().lower()
+        if not raw and default_key is not None:
+            return valid_map[default_key]
+        if raw in valid_map:
+            return valid_map[raw]
+        print('  Invalid choice. Please enter one of: {}'.format(', '.join(valid_map.keys())))
+
+
+def _prompt_yes_no(prompt_text, default=True):
+    raw = input(prompt_text).strip().lower()
+    if not raw:
+        return default
+    return raw in ('y', 'yes')
+
+
+def interactive_mode():
+    """Interactive prompt loop when launched without CLI arguments."""
+    print_banner_and_hints()
+
+    while True:
+        print()
+        print('  What would you like to do?')
+        print('    [1] Prepare station for a participant   (prepare)')
+        print('    [2] Run pre-flight check + DB write     (check)')
+        print('    [3] Verify session uploads to Firestore (verify)')
+        print('    [4] Reset station between participants  (reset)')
+        print('    [5] Initialize shared lab salt          (salt-init)')
+        print('    [6] Refresh / show station status       (status)')
+        print('    [q] Quit')
+        choice = input('\n  Enter choice [1/2/3/4/5/6/q]: ').strip().lower()
+
+        if choice in ('q', 'quit', 'exit'):
+            break
+
+        if choice == '6':
+            print()
+            cmd_status(argparse.Namespace())
+            continue
+
+        if choice == '2':
+            print()
+            cmd_check(argparse.Namespace())
+            continue
+
+        if choice == '3':
+            print()
+            cmd_verify(argparse.Namespace())
+            continue
+
+        if choice == '5':
+            force = _prompt_yes_no('\n  Overwrite existing lab_salt.txt if present? [y/N]: ', default=False)
+            print()
+            cmd_salt_init(argparse.Namespace(force=force))
+            continue
+
+        if choice == '4':
+            wipe = _prompt_yes_no('\n  Also DELETE local session files? [y/N]: ', default=False)
+            if wipe and not _prompt_yes_no('  Confirm deleting all local session files? [y/N]: ', default=False):
+                print('  Cancelled.')
+                continue
+            print()
+            cmd_reset(argparse.Namespace(wipe_sessions=wipe))
+            continue
+
+        if choice != '1':
+            print('  Invalid choice. Enter 1, 2, 3, 4, 5, 6, or q.')
+            continue
+
+        # [1] Interactive prepare
+        code = input('\n  Participant code (e.g. P01, DRYRUN01): ').strip().upper()
+        if not code:
+            bad('No participant code entered.')
+            continue
+
+        print('\n  Study condition:')
+        print('    [1] intervention  (C2 · State-aware — default)')
+        print('    [2] control       (C1 · Prompt-only)')
+        print('    [3] yoked         (C3 · Yoked replay)')
+        condition = _prompt_choice(
+            '  Choose condition [1/2/3, default=1]: ',
+            {'1': 'intervention', '2': 'control', '3': 'yoked'},
+            default_key='1',
+        )
+
+        isolate_search = _prompt_yes_no(
+            '\n  Isolate Search Study (Ambient OS Off)? [Y/n]: ',
+            default=True,
+        )
+
+        print('\n  Time pressure:')
+        print('    [1] pressure  (2-min Timer)')
+        print('    [2] calm      (Untimed)')
+        print('    [3] leave unchanged')
+        pressure = _prompt_choice(
+            '  Choose pressure [1/2/3, default=3]: ',
+            {'1': 'pressure', '2': 'calm', '3': None},
+            default_key='3',
+        )
+
+        block_in = input('\n  Block ID (e.g. P-B1 or B1, Enter to skip): ').strip()
+        block_id = block_in if block_in else None
+
+        task_in = input('  Task Set or Task ID(s) (e.g. S1 or comma-separated IDs, Enter to skip): ').strip()
+        task_set = task_in if task_in else None
+
+        order_in = input('  Order Row (e.g. R1..R6 or 1..4, Enter to skip): ').strip()
+        order_row = order_in if order_in else None
+
+        current_code = (load_settings().get('participant_code') or '').strip().upper()
+        keep_default = (current_code == code)
+        keep_cal = _prompt_yes_no(
+            '  Keep existing typing calibration baseline? [{}]: '.format('Y/n' if keep_default else 'y/N'),
+            default=keep_default,
+        )
+        reset_cal = not keep_cal
+        skip_sync = _prompt_yes_no('  Skip Firestore reachability check? [y/N]: ', default=False)
+        force = _prompt_yes_no('  Force prepare even if uploads are pending? [y/N]: ', default=False)
+
+        print('\n  Summary:')
+        print('    code={}, condition={}, isolate_search={}, pressure={}'.format(
+            code, condition, isolate_search, pressure or '(unchanged)'))
+        if block_id or task_set or order_row:
+            print('    block_id={}, task_set={}, order_row={}'.format(
+                block_id or '-', task_set or '-', order_row or '-'))
+
+        if not _prompt_yes_no('  Proceed? [Y/n]: ', default=True):
+            print('  Cancelled.')
+            continue
+
+        print()
+        cmd_prepare(argparse.Namespace(
+            code=code,
+            condition=condition,
+            isolate_search=isolate_search,
+            pressure=pressure,
+            block_id=block_id,
+            task_set=task_set,
+            order_row=order_row,
+            keep_calibration=keep_cal,
+            reset_calibration=reset_cal,
+            force=force,
+            skip_sync_check=skip_sync,
+        ))
+
+    return 0
+
+
 def main(argv=None):
+    if argv is None and len(sys.argv) == 1:
+        return interactive_mode()
+
     ap = argparse.ArgumentParser(
         prog='lab_setup.py',
-        description='Prepare and check Aura UI stations for a lab study.',
+        description='Prepare and check Aura UI stations for a lab study.\n'
+                    'Run with no arguments for interactive mode.',
         epilog=USAGE_EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd')
@@ -523,6 +708,8 @@ def main(argv=None):
     p.add_argument('--order-row', default=None, help='set study_order_row (e.g. R1..R6)')
     p.add_argument('--keep-calibration', action='store_true',
                    help='keep existing typing baseline instead of resetting for a new participant')
+    p.add_argument('--reset-calibration', action='store_true',
+                   help='force-reset typing baseline even when preparing the same participant code')
     p.add_argument('--force', action='store_true', help='prepare even if uploads are pending')
     p.add_argument('--skip-sync-check', action='store_true', help='do not test Firestore now')
     p.set_defaults(func=cmd_prepare)

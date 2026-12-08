@@ -402,6 +402,8 @@ export interface StudyStatus {
   recording: boolean;
   task: StudyTask | null;
   tasks: FixtureInfo[];
+  completed_task_ids?: string[];
+  sus_done?: boolean;
   sus_items: string[];
   pressure?: 'calm' | 'pressure';
   block_id?: string;

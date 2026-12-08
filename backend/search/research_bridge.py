@@ -24,6 +24,15 @@ class ResearchBridge:
         self._get = get_collector or (lambda: None)
         self._lock = threading.Lock()
         self.task = None          # {'id', 'task', 'started', 'searches', 'rage', ...}
+        self._session_collector = None
+        self._completed_ids = []
+        self._sus_done = False
+
+    def _sync_session_locked(self, c):
+        if c is not self._session_collector:
+            self._session_collector = c
+            self._completed_ids = []
+            self._sus_done = False
 
     # -------------------------------------------------------------- state --
     def collector(self):
@@ -35,11 +44,20 @@ class ResearchBridge:
         return self.collector() is not None
 
     def status(self):
+        c = self.collector()
         with self._lock:
+            self._sync_session_locked(c)
             t = dict(self.task) if self.task else None
+            completed = list(self._completed_ids)
+            sus_done = bool(self._sus_done)
         if t:
             t['elapsed_s'] = round(time.time() - t['started'], 1)
-        return {'recording': self.recording, 'task': t}
+        return {
+            'recording': c is not None,
+            'task': t,
+            'completed_task_ids': completed,
+            'sus_done': sus_done,
+        }
 
     # --------------------------------------------------------------- tasks --
     def start_task(self, task_id, task_text, pressure=None, block_id=None, task_set=None, time_limit_s=None):
@@ -165,4 +183,10 @@ class ResearchBridge:
         c = self.collector()
         if c:
             c.log_survey(kind, task_id, answers, scores, answer_text)
+        with self._lock:
+            self._sync_session_locked(c)
+            if kind == 'task' and task_id and task_id not in self._completed_ids:
+                self._completed_ids.append(task_id)
+            elif kind == 'sus':
+                self._sus_done = True
         return scores

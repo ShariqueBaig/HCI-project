@@ -560,10 +560,14 @@ class AuraController:
 
     def ingest_calibration_sample(self, features, now=None):
         """Accept typing timing features from the React calibration box (great for browser/standalone)."""
-        if not self._calibrating:
-            return self.calibration_status()
-        self._record_calib_sample(features)
-        return self.calibration_status(now)
+        now_ts = now if now is not None else time.time()
+        with self._lock:
+            if not self._calibrating:
+                return self._calibration_status_locked(now_ts)
+            self._record_calib_sample(features)
+            if (now_ts - self._calib_start) >= self._calib_duration:
+                self._finish_calibration()
+            return self._calibration_status_locked(now_ts)
 
     def _record_calib_sample(self, features):
         mf = features.get('mean_flight', 0) or 0
@@ -604,8 +608,14 @@ class AuraController:
             self._calib_msg = 'Not enough typing detected — click Retry to try again.'
 
     def calibration_status(self, now=None):
-        now = now if now is not None else time.time()
-        elapsed = (now - self._calib_start) if self._calibrating else 0.0
+        now_ts = now if now is not None else time.time()
+        with self._lock:
+            if self._calibrating and (now_ts - self._calib_start) >= self._calib_duration:
+                self._finish_calibration()
+            return self._calibration_status_locked(now_ts)
+
+    def _calibration_status_locked(self, now_ts):
+        elapsed = (now_ts - self._calib_start) if self._calibrating else 0.0
         remaining = max(0.0, self._calib_duration - elapsed) if self._calibrating else 0.0
         return {
             'active': self._calibrating,
