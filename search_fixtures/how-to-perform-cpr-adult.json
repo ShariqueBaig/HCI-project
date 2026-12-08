@@ -138,6 +138,71 @@
     ],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "how_to",
+    "diagram": {
+      "title": "Adult CPR Compression Flow",
+      "kind": "flow",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Flat firm surface",
+          "detail": "Lay person flat and kneel beside the chest.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Hand & shoulder position",
+          "detail": "Heel of hand center-chest, fingers interlocked, elbows locked.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Push 100–120 / min",
+          "detail": "Compress at least 2 inches deep and allow full chest recoil.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Continue until help",
+          "detail": "Keep going until emergency services arrive or breathing resumes.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "position"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "compress"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "repeat"
+        }
+      ]
+    }
   }
 }

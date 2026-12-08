@@ -141,6 +141,66 @@
     ],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "how_to",
+    "diagram": {
+      "title": "Home Composting Cycle",
+      "kind": "cycle",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Choose bin & location",
+          "detail": "Pick a well-drained, ventilated spot for your method.",
+          "source_ids": [
+            "s1",
+            "s2"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Layer greens & browns",
+          "detail": "Balance nitrogen-rich greens with carbon-rich browns.",
+          "source_ids": [
+            "s1",
+            "s3"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Maintain moisture & air",
+          "detail": "Turn or mix regularly and monitor temperature.",
+          "source_ids": [
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Mature compost",
+          "detail": "Allow several months for full decomposition.",
+          "source_ids": [
+            "s1",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "fill"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "turn"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "decomposes"
+        }
+      ]
+    }
   }
 }

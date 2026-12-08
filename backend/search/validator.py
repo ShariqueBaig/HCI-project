@@ -61,6 +61,8 @@ def build_vocabulary(stage_a, sources, query=''):
     parts += [c['text'] for c in stage_a.get('claims', [])]
     parts += stage_a.get('steps', []) + stage_a.get('key_entities', []) + stage_a.get('comparison_axes', [])
     parts += [s.get('title', '') for s in sources]
+    parts += [s.get('snippet', '') for s in sources]
+    parts += [s.get('content', '') for s in sources]
     blob = ' '.join(parts)
     return {'words': _content_words(blob), 'numbers': set(_NUM.findall(blob))}
 
@@ -108,7 +110,67 @@ def sanitise_html(html):
     return h
 
 
-SIDE_WIDGETS = ('SourceList', 'FacetChips', 'FollowUpChips')
+SIDE_WIDGETS = ('EntityCard', 'SourceList', 'FacetChips', 'FollowUpChips')
+VISUAL_WIDGETS = ('EntityCard', 'VisualDiagram', 'MetricVisual')
+
+
+def visual_priority(intent):
+    """Order visual widget types by query intent for budget enforcement."""
+    intent = (intent or 'general').lower()
+    if intent in ('person', 'place', 'object'):
+        return ('EntityCard', 'VisualDiagram', 'MetricVisual')
+    if intent in ('process', 'how_to'):
+        return ('VisualDiagram', 'EntityCard', 'MetricVisual')
+    if intent in ('quantitative', 'comparison'):
+        return ('MetricVisual', 'VisualDiagram', 'EntityCard')
+    return ('EntityCard', 'VisualDiagram', 'MetricVisual')
+
+
+def _short_node_label(text, max_words=6):
+    t = re.sub(r'\s+', ' ', (text or '')).strip()
+    for sep in (': ', ' — ', ' - ', '; ', ', ', '. '):
+        if sep in t:
+            head = t.split(sep, 1)[0].strip()
+            if 2 <= len(head.split()) <= max_words + 2:
+                t = head
+                break
+    words = t.split()
+    return ' '.join(words[:max_words]).rstrip('.,;:') if len(words) > max_words else t.rstrip('.,;:')
+
+
+def _fallback_diagram_from_stage_a(stage_a):
+    """Synthesize a strictly grounded flow diagram from Stage A steps or claims."""
+    steps = stage_a.get('steps') or []
+    tldr_sids = list(stage_a.get('tldr_source_ids') or [])
+    claims = stage_a.get('claims') or []
+    if not tldr_sids and claims:
+        tldr_sids = list(claims[0].get('source_ids') or [])
+    nodes = []
+    if len(steps) >= 2 and tldr_sids:
+        for i, st in enumerate(steps[:5], 1):
+            nodes.append({
+                'id': 'n{}'.format(i),
+                'label': _short_node_label(st, 6) or 'Step {}'.format(i),
+                'detail': st[:160],
+                'source_ids': tldr_sids,
+            })
+        title = 'Step-by-step flow'
+    elif len(claims) >= 2:
+        ranked = sorted(claims, key=lambda c: -c.get('importance', 1))[:4]
+        order = {c['id']: i for i, c in enumerate(claims)}
+        for i, c in enumerate(sorted(ranked, key=lambda c: order[c['id']]), 1):
+            nodes.append({
+                'id': 'n{}'.format(i),
+                'label': _short_node_label(c['text'], 6) or 'Point {}'.format(i),
+                'detail': c['text'][:160],
+                'source_ids': list(c.get('source_ids') or tldr_sids),
+            })
+        title = 'Key concepts flow'
+    else:
+        return None
+    edges = [{'from': nodes[i]['id'], 'to': nodes[i + 1]['id'], 'label': ''}
+             for i in range(len(nodes) - 1)]
+    return {'title': title, 'kind': 'flow', 'nodes': nodes, 'edges': edges}
 
 
 def normalise_layout(components, policy):
@@ -285,6 +347,86 @@ def validate_spec(raw, stage_a, policy, sources, query='', trail=None):
             props = {'queries': list(trail or [])[-5:]}
         elif t in ('BreathingNudge', 'ReadAloud'):
             props = {}
+        elif t == 'EntityCard':
+            ent = stage_a.get('entity')
+            if isinstance(ent, dict) and ent.get('name'):
+                pname = policy['name']
+                fact_cap = {'overwhelmed': 1, 'fatigued': 2, 'disoriented': 2,
+                            'neutral': 4, 'focused': 4, 'energized': 5}.get(pname, 4)
+                variant = 'compact' if pname in ('overwhelmed', 'fatigued', 'disoriented') else (
+                    'rich' if pname == 'energized' else 'standard'
+                )
+                gal = (stage_a.get('gallery') or [])[:3] if pname in ('neutral', 'focused', 'energized') else []
+                props = {
+                    'name': ent.get('name', ''),
+                    'kind': ent.get('kind', 'concept'),
+                    'subtitle': ent.get('subtitle', ''),
+                    'image_url': ent.get('image_url'),
+                    'image_caption': ent.get('image_caption', ''),
+                    'image_source': ent.get('image_source', ''),
+                    'image_domain': ent.get('image_domain', ''),
+                    'facts': list(ent.get('facts') or [])[:fact_cap],
+                    'gallery': gal,
+                    'variant': variant,
+                }
+        elif t == 'VisualDiagram':
+            diag = stage_a.get('diagram')
+            if not (isinstance(diag, dict) and len(diag.get('nodes') or []) >= 2):
+                pref_w = (policy.get('user_preference') or {}).get('preferred_widgets') or []
+                if 'VisualDiagram' in pref_w:
+                    diag = _fallback_diagram_from_stage_a(stage_a)
+            if isinstance(diag, dict) and len(diag.get('nodes') or []) >= 2:
+                pname = policy['name']
+                node_cap = 3 if pname == 'overwhelmed' else (4 if pname in ('fatigued', 'disoriented') else 6)
+                nodes = list(diag.get('nodes') or [])[:node_cap]
+                kept_ids = {n['id'] for n in nodes if isinstance(n, dict) and n.get('id')}
+                edges = [e for e in (diag.get('edges') or [])
+                         if isinstance(e, dict) and e.get('from') in kept_ids and e.get('to') in kept_ids]
+                if not edges and len(nodes) >= 2:
+                    edges = [{'from': nodes[i]['id'], 'to': nodes[i + 1]['id'], 'label': ''}
+                             for i in range(len(nodes) - 1)]
+                mode = ('minimal' if pname == 'overwhelmed' else
+                        'stepped' if pname in ('fatigued', 'disoriented') else
+                        'interactive' if pname == 'energized' else 'analytical')
+                props = {
+                    'title': diag.get('title', 'How it works'),
+                    'kind': diag.get('kind', 'flow'),
+                    'nodes': nodes,
+                    'edges': edges,
+                    'mode': mode,
+                }
+        elif t == 'MetricVisual':
+            met = stage_a.get('metrics')
+            if isinstance(met, dict) and (met.get('items') or []):
+                pname = policy['name']
+                cap = {'overwhelmed': 1, 'fatigued': 2, 'disoriented': 3,
+                       'neutral': 5, 'focused': 5, 'energized': 6}.get(pname, 5)
+                mode = ('hero' if pname == 'overwhelmed' else
+                        'cards' if pname in ('fatigued', 'disoriented') else
+                        'interactive_bars' if pname == 'energized' else 'bars')
+                valid_items = []
+                for it in met.get('items') or []:
+                    if not isinstance(it, dict):
+                        continue
+                    disp = str(it.get('display') or it.get('value') or '')
+                    nums = _NUM.findall(disp) or _NUM.findall(str(it.get('value', '')))
+                    missing = [n for n in nums if n not in vocab['numbers']]
+                    if missing:
+                        report['grounding_failures'].append({
+                            'where': 'MetricVisual', 'novel_ratio': 1.0,
+                            'novel_words': [], 'novel_numbers': missing,
+                        })
+                        continue
+                    valid_items.append(it)
+                    if len(valid_items) >= cap:
+                        break
+                if valid_items:
+                    props = {
+                        'title': met.get('title', 'Key numbers'),
+                        'unit': met.get('unit', ''),
+                        'items': valid_items,
+                        'mode': mode,
+                    }
 
         if props is None:
             report['dropped'].append('{} (no valid content)'.format(t))
@@ -303,6 +445,21 @@ def validate_spec(raw, stage_a, policy, sources, query='', trail=None):
                           'html': sanitise_html(custom['html'])}
         else:
             fix('custom widget removed (not allowed in {})'.format(policy['name']))
+
+    v_budget = int(policy.get('visual_budget', 2))
+    visuals = [c for c in out_components if c['type'] in VISUAL_WIDGETS]
+    if len(visuals) > v_budget:
+        rank = {w: idx for idx, w in enumerate(visual_priority(stage_a.get('intent')))}
+        keep_ids = {c['id'] for c in sorted(visuals, key=lambda c: rank.get(c['type'], 99))[:v_budget]}
+        kept = []
+        for c in out_components:
+            if c['type'] in VISUAL_WIDGETS and c['id'] not in keep_ids:
+                report['dropped'].append('{} (over visual_budget={})'.format(c['type'], v_budget))
+            else:
+                kept.append(c)
+        out_components = kept
+        for idx, c in enumerate(out_components, 1):
+            c['id'] = 'w{}'.format(idx)
 
     topology = normalise_layout(out_components, policy)
     present = {c['type'] for c in out_components}

@@ -18,9 +18,11 @@ import { useAuraState } from './hooks/useAuraState';
 import { useBehaviourSignals } from './hooks/useBehaviourSignals';
 import { useTypingDynamics } from './hooks/useTypingDynamics';
 import { isLightTheme, LAB_STATE_LABEL, VIEW_MODES } from './modes';
+import { applyPagePalette } from './palettes';
 import type {
   FixtureInfo,
   HciState,
+  LayoutPreferenceSaveResponse,
   RerenderResponse,
   SearchResponse,
   StateSnapshot,
@@ -64,6 +66,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [fixtures, setFixtures] = useState<FixtureInfo[]>([]);
   const [recentQueries, setRecentQueries] = useState<string[]>([]);
+  const [threadTrail, setThreadTrail] = useState<string[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [checkedStepsMap, setCheckedStepsMap] = useState<Record<string, number[]>>({});
 
@@ -102,9 +105,9 @@ export default function App() {
     document.documentElement.setAttribute('data-mood', effectiveMood);
   }, [theme, effectiveMood]);
 
-  // Apply policy typography & hit-target tokens for the active mood/view
+  // Apply policy typography, hit-target & saved palette tokens for the active mood/view
   useEffect(() => {
-    const tokens =
+    const baseTokens =
       effectiveMood === 'neutral'
         ? MOOD_TOKENS.neutral
         : result?.policy.name === effectiveMood
@@ -112,11 +115,37 @@ export default function App() {
         : snap?.policy.name === effectiveMood
         ? snap.policy.tokens
         : MOOD_TOKENS[effectiveMood];
+    const savedPref =
+      !isControl && app?.study.condition !== 'yoked' && !standardViewActive
+        ? app?.comfort.layout_preferences?.[effectiveMood]
+        : undefined;
+    const mergedTokens = {
+      accent: 'calm' as const,
+      ...baseTokens,
+      ...(savedPref?.palette ? { palette: savedPref.palette } : {}),
+      ...(savedPref?.card_style ? { cardStyle: savedPref.card_style } : {}),
+      ...(savedPref?.font_family ? { fontFamily: savedPref.font_family } : {}),
+      ...(savedPref?.typography_scale != null ? { typographyScale: savedPref.typography_scale } : {}),
+      ...(savedPref?.target_scale != null ? { targetScale: savedPref.target_scale } : {}),
+    };
     const root = document.documentElement.style;
-    root.setProperty('--aura-target-scale', String(tokens?.targetScale ?? 1));
-    root.setProperty('--aura-type-scale', String(tokens?.typographyScale ?? 1));
-    root.setProperty('--aura-line-height', String(tokens?.lineHeight ?? 1.55));
-  }, [effectiveMood, result?.policy.name, result?.policy.tokens, snap?.policy.name, snap?.policy.tokens]);
+    root.setProperty('--aura-target-scale', String(mergedTokens.targetScale ?? 1));
+    root.setProperty('--aura-type-scale', String(mergedTokens.typographyScale ?? 1));
+    root.setProperty('--aura-line-height', String(mergedTokens.lineHeight ?? 1.55));
+    applyPagePalette(mergedTokens, theme);
+    return () => applyPagePalette(undefined, theme);
+  }, [
+    effectiveMood,
+    theme,
+    isControl,
+    standardViewActive,
+    app?.study.condition,
+    app?.comfort.layout_preferences,
+    result?.policy.name,
+    result?.policy.tokens,
+    snap?.policy.name,
+    snap?.policy.tokens,
+  ]);
 
   // Offer onboarding once on unconsented / uncalibrated fresh start
   useEffect(() => {
@@ -175,7 +204,7 @@ export default function App() {
     setPartialStageA(null);
   };
 
-  const runSearch = async (q: string) => {
+  const runSearch = async (q: string, opts?: { appendThread?: boolean }) => {
     const text = q.trim();
     if (!text) return;
     abortRef.current?.abort();
@@ -192,6 +221,9 @@ export default function App() {
     setLoadingSourceCount(null);
     setHistoryOpen(false);
     setRecentQueries((prev) => [text, ...prev.filter((x) => x !== text)].slice(0, 10));
+    setThreadTrail((prev) =>
+      opts?.appendThread ? [...prev.filter((x) => x !== text), text].slice(-6) : [text],
+    );
 
     try {
       await flushTyping().catch(() => undefined);
@@ -276,6 +308,21 @@ export default function App() {
       auto_adapt: false,
       view_mode_override: activePolicyName,
     }).catch(() => undefined);
+    await refreshNow();
+  };
+
+  const resetLayoutPreference = async (state?: ViewPolicyName) => {
+    const matchSearch =
+      result && (!state || result.policy.name === state) ? result.search_id : undefined;
+    const r = await apiPost<LayoutPreferenceSaveResponse>('/api/layout-preferences/reset', {
+      state: state ?? null,
+      search_id: matchSearch ?? null,
+    }).catch(() => null);
+    if (r?.policy && r?.spec) {
+      setResult((prev) =>
+        prev ? { ...prev, adaptive: r.policy!.name !== 'neutral', policy: r.policy!, spec: r.spec! } : prev,
+      );
+    }
     await refreshNow();
   };
 
@@ -395,10 +442,13 @@ export default function App() {
               autoAdapt={autoAdapt}
               blinded={blinded}
               isControl={isControl}
+              isYoked={app?.study.condition === 'yoked'}
               theme={theme}
+              layoutPreferences={app?.comfort.layout_preferences ?? {}}
               onSelectPolicy={(p) => void selectViewMode(p)}
               onToggleAutoAdapt={(n) => void toggleAutoAdapt(n)}
               onExitControl={() => void apiPost('/api/app/settings', { study_condition: 'intervention' }).then(refreshNow)}
+              onResetLayoutPreference={(st) => void resetLayoutPreference(st)}
             />
           )}
 
@@ -463,7 +513,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`mx-auto flex w-full max-w-5xl flex-1 flex-col px-6 py-7 ${calmChrome ? 'gap-7' : 'gap-5'}`}>
+      <main className={`mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-7 sm:px-6 lg:px-8 ${calmChrome ? 'gap-7' : 'gap-5'}`}>
         {status === 'unauthorized' && (
           <p className="rounded-xl border p-4 text-sm" style={{ borderColor: 'var(--aura-elev)', color: 'var(--aura-elev)' }}>
             This window needs to be opened from Aura (tray menu or Ctrl+Shift+Space).
@@ -694,8 +744,17 @@ export default function App() {
                   labUnlocked={labUnlocked}
                   theme={theme}
                   checkedStepsMap={checkedStepsMap}
+                  layoutPreferences={app?.comfort.layout_preferences ?? {}}
+                  threadTrail={threadTrail}
+                  isControl={isControl}
+                  isYoked={app?.study.condition === 'yoked'}
                   onToggleStep={toggleStep}
                   onStandardChange={setStandardViewActive}
+                  onSpecUpdated={(policy, spec) =>
+                    setResult((prev) => (prev ? { ...prev, adaptive: policy.name !== 'neutral', policy, spec } : prev))
+                  }
+                  onRefreshApp={() => void refreshNow()}
+                  onFollowUpQuery={(q) => void runSearch(q, { appendThread: true })}
                   onQuery={(q) => void runSearch(q)}
                 />
               )

@@ -141,6 +141,56 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "comparison",
+    "diagram": {
+      "title": "LFP vs NMC Battery Trade-Offs",
+      "kind": "cause_effect",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "LFP chemistry",
+          "detail": "Longer cycle life, higher safety, lower cost, cobalt/nickel-free.",
+          "source_ids": [
+            "s1",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "NMC chemistry",
+          "detail": "Higher energy density per kg, faster charging, better in cold.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "EV application",
+          "detail": "LFP suits cost/safety-focused EVs; NMC suits long-range EVs.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s5"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "vs"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "fit"
+        }
+      ]
+    }
   }
 }

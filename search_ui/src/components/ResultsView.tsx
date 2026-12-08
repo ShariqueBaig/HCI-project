@@ -1,8 +1,11 @@
-import { LayoutGrid, Loader2, Sparkles } from 'lucide-react';
+import { LayoutGrid, Loader2, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiPost } from '../api';
 import { VIEW_MODES } from '../modes';
 import type {
+  LayoutPreference,
+  LayoutPreferenceSaveResponse,
+  Policy,
   ProposalResponse,
   RerenderResponse,
   SearchResponse,
@@ -13,8 +16,12 @@ import type {
   ViewPolicyName,
 } from '../types';
 import { GenUIRenderer } from './genui/GenUIRenderer';
+import { FollowUpBar } from './FollowUpBar';
+import { LayoutCustomizerModal } from './LayoutCustomizerModal';
+import { LayoutFeedbackPopup } from './LayoutFeedbackPopup';
 import { ProposalBar } from './ProposalBar';
 import { ResultsSkeleton } from './SearchResults';
+import { WhyLayoutPopover } from './WhyLayoutPopover';
 
 const DEV = new URLSearchParams(window.location.search).get('dev') === '1';
 const COMPARE_ORDER = ['neutral', 'focused', 'overwhelmed', 'fatigued', 'energized', 'disoriented'] as const;
@@ -27,10 +34,17 @@ export function ResultsView({
   labUnlocked,
   theme,
   checkedStepsMap,
+  layoutPreferences = {},
+  threadTrail = [],
+  isControl = false,
+  isYoked = false,
   onToggleStep,
   onQuery,
+  onFollowUpQuery,
   onPolicyApplied,
   onStandardChange,
+  onSpecUpdated,
+  onRefreshApp,
 }: {
   data: SearchResponse | null;
   partialStageA?: StreamStageAPayload | null;
@@ -39,10 +53,17 @@ export function ResultsView({
   labUnlocked: boolean;
   theme: ThemeId;
   checkedStepsMap: Record<string, number[]>;
+  layoutPreferences?: Record<string, LayoutPreference>;
+  threadTrail?: string[];
+  isControl?: boolean;
+  isYoked?: boolean;
   onToggleStep: (searchId: string, index: number) => void;
   onQuery: (q: string) => void;
+  onFollowUpQuery?: (q: string) => void;
   onPolicyApplied?: (policyName: ViewPolicyName) => void;
   onStandardChange?: (standard: boolean) => void;
+  onSpecUpdated?: (policy: Policy, spec: Spec) => void;
+  onRefreshApp?: () => void;
 }) {
   const [standard, setStandard] = useState(false);
   const [standardSpec, setStandardSpec] = useState<Spec | null>(null);
@@ -53,6 +74,13 @@ export function ResultsView({
   );
   const [busy, setBusy] = useState(false);
   const [proposalErr, setProposalErr] = useState<string | null>(null);
+  const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [dismissedPopupIds, setDismissedPopupIds] = useState<Record<string, boolean>>({});
+  const [localPrefs, setLocalPrefs] = useState<Record<string, LayoutPreference>>(layoutPreferences);
+
+  useEffect(() => {
+    setLocalPrefs(layoutPreferences);
+  }, [layoutPreferences]);
 
   useEffect(() => {
     onStandardChange?.(standard);
@@ -149,7 +177,10 @@ export function ResultsView({
     }
     setLoadingStd(true);
     try {
-      const r = await apiPost<RerenderResponse>(`/api/search/${data.search_id}/rerender`, { policy: 'neutral' });
+      const r = await apiPost<RerenderResponse>(`/api/search/${data.search_id}/rerender`, {
+        policy: 'neutral',
+        ignore_preference: true,
+      });
       setStandardSpec(r.spec);
     } catch {
       setStandard(false);
@@ -165,29 +196,104 @@ export function ResultsView({
 
   const spec = standard ? standardSpec : adapted.spec;
   const a = data.stageA;
-  const activeModeMeta = VIEW_MODES[(adapted.policy as ViewPolicyName)] ?? VIEW_MODES.neutral;
+  const activePolicyName = (adapted.policy as ViewPolicyName) || 'neutral';
+  const activeModeMeta = VIEW_MODES[activePolicyName] ?? VIEW_MODES.neutral;
   const checkedSet = new Set(checkedStepsMap[data.search_id] ?? []);
+  const canCustomize = !isControl && !isYoked;
+  const savedPref = localPrefs[activePolicyName];
+  const hasSavedPref = Boolean(savedPref && (savedPref.topology || savedPref.density || savedPref.custom_note || savedPref.preset_id || savedPref.preferred_widgets?.length || savedPref.hidden_widgets?.length));
+  const popupVisible =
+    canCustomize &&
+    !standard &&
+    !customizerOpen &&
+    !savedPref?.confirmed &&
+    !dismissedPopupIds[data.search_id];
+
+  const confirmCurrentLayout = async () => {
+    setBusy(true);
+    try {
+      const existing = localPrefs[activePolicyName] ?? {};
+      const r = await apiPost<LayoutPreferenceSaveResponse>('/api/layout-preferences', {
+        state: activePolicyName,
+        preference: { ...existing, confirmed: true },
+        search_id: data.search_id,
+        action: 'confirm',
+      });
+      setLocalPrefs(r.preferences);
+      onRefreshApp?.();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div
       key={`${data.search_id}-${adapted.policy}-${standard ? 'std' : 'adp'}`}
       className="aura-fade-up flex flex-col gap-5"
     >
-      {adaptive && (
+      {(adaptive || canCustomize) && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span className="flex items-center gap-2" style={{ color: 'var(--aura-muted)' }}>
             {standard ? <LayoutGrid size={15} aria-hidden /> : <Sparkles size={15} aria-hidden />}
             {standard ? 'Standard View' : (blinded ? 'Tailored view' : `${activeModeMeta.name}`)}
+            {!standard && hasSavedPref && (
+              <span
+                className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                style={{ borderColor: 'var(--aura-calm)', color: 'var(--aura-calm)', background: 'var(--aura-accent-soft)' }}
+              >
+                {savedPref?.label || 'Customized'}
+              </span>
+            )}
           </span>
-          <button
-            type="button"
-            onClick={toggleStandard}
-            aria-pressed={standard}
-            className="aura-target rounded-lg border text-sm hover:border-[var(--aura-calm)]"
-            style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
-          >
-            {standard ? 'Back to tailored view' : 'Standard view'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {spec && !standard && (
+              <WhyLayoutPopover
+                data={data}
+                spec={spec}
+                stateName={activePolicyName}
+                savedPref={savedPref}
+                canCustomize={canCustomize}
+                onCustomize={() => setCustomizerOpen(true)}
+                onReset={() => {
+                  void apiPost<LayoutPreferenceSaveResponse>('/api/layout-preferences/reset', {
+                    state: activePolicyName,
+                    search_id: data.search_id,
+                  })
+                    .then((r) => {
+                      setLocalPrefs(r.preferences);
+                      if (r.policy && r.spec) {
+                        setAdapted({ spec: r.spec, policy: r.policy.name });
+                        onSpecUpdated?.(r.policy, r.spec);
+                      }
+                      onRefreshApp?.();
+                    })
+                    .catch(() => undefined);
+                }}
+              />
+            )}
+            {canCustomize && !standard && (
+              <button
+                type="button"
+                onClick={() => setCustomizerOpen(true)}
+                className="aura-target inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium hover:border-[var(--aura-calm)]"
+                style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+              >
+                <SlidersHorizontal size={13} style={{ color: 'var(--aura-calm)' }} aria-hidden />
+                Customize layout
+              </button>
+            )}
+            {adaptive && (
+              <button
+                type="button"
+                onClick={toggleStandard}
+                aria-pressed={standard}
+                className="aura-target rounded-lg border text-sm hover:border-[var(--aura-calm)]"
+                style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+              >
+                {standard ? 'Back to tailored view' : 'Standard view'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -212,9 +318,19 @@ export function ResultsView({
           data={data}
           spec={spec}
           theme={theme}
+          canSaveJournal={canCustomize}
           checkedSteps={checkedSet}
           onToggleStep={(idx) => onToggleStep(data.search_id, idx)}
           onQuery={onQuery}
+        />
+      )}
+
+      {!standard && (
+        <FollowUpBar
+          data={data}
+          threadTrail={threadTrail}
+          onFollowUpQuery={(q) => (onFollowUpQuery ?? onQuery)(q)}
+          onJumpThread={(q) => onQuery(q)}
         />
       )}
 
@@ -259,6 +375,31 @@ export function ResultsView({
           )}
         </section>
       )}
+      <LayoutFeedbackPopup
+        searchId={data.search_id}
+        stateName={activePolicyName}
+        visible={popupVisible}
+        busy={busy}
+        onConfirm={confirmCurrentLayout}
+        onAdjust={() => setCustomizerOpen(true)}
+        onDismiss={() => setDismissedPopupIds((prev) => ({ ...prev, [data.search_id]: true }))}
+      />
+
+      <LayoutCustomizerModal
+        open={customizerOpen}
+        data={data}
+        stateName={activePolicyName}
+        theme={theme}
+        hasSavedPreference={hasSavedPref}
+        onClose={() => setCustomizerOpen(false)}
+        onApplied={(newPolicy, newSpec, prefs) => {
+          setLocalPrefs(prefs);
+          setAdapted({ spec: newSpec, policy: newPolicy.name });
+          setStandard(false);
+          onSpecUpdated?.(newPolicy, newSpec);
+          onRefreshApp?.();
+        }}
+      />
     </div>
   );
 }

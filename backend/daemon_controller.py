@@ -48,6 +48,7 @@ V2_DEFAULTS = dict(
     auto_adapt=True,
     view_mode_override='',
     onboarding_complete=False,
+    layout_preferences={},
 )
 
 
@@ -1045,6 +1046,28 @@ class AuraController:
             self._release_held()
         return self.app_status()
 
+    def get_layout_preferences(self):
+        raw = self.settings.get('layout_preferences')
+        return copy.deepcopy(raw) if isinstance(raw, dict) else {}
+
+    def set_layout_preference(self, state, pref):
+        from backend.search.preferences import ALLOWED_STATES, sanitise_preference
+        if state not in ALLOWED_STATES:
+            raise ValueError('Unknown state: {}'.format(state))
+        prefs = self.get_layout_preferences()
+        prefs[state] = sanitise_preference(pref)
+        self.settings['layout_preferences'] = prefs
+        return self.get_layout_preferences()
+
+    def reset_layout_preference(self, state=None):
+        if state is None:
+            self.settings['layout_preferences'] = {}
+            return {}
+        prefs = self.get_layout_preferences()
+        prefs.pop(state, None)
+        self.settings['layout_preferences'] = prefs
+        return self.get_layout_preferences()
+
     def update_engine_settings(self, values: dict):
         if self.blinded:
             raise PermissionError('Study condition and engine settings are locked during a blinded recording.')
@@ -1102,6 +1125,7 @@ class AuraController:
                 'auto_adapt': bool(self.settings.get('auto_adapt', True)),
                 'view_mode_override': self.settings.get('view_mode_override', ''),
                 'onboarding_complete': bool(self.settings.get('onboarding_complete', False)),
+                'layout_preferences': self.get_layout_preferences(),
                 'brightness': self._last_bright,
                 'color_temp': self._last_temp,
                 'focus_blocking': self._blocking(),

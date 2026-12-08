@@ -126,6 +126,7 @@ class ResearchBridge:
             d = (s.get('url') or '').split('/')[2:3]
             if d and d[0] not in domains:
                 domains.append(d[0].replace('www.', ''))
+        upref = (rec.get('policy') or {}).get('user_preference')
         c.log_search({
             'search_id': rec['search_id'], 'task_id': task_id, 'query': rec['query'],
             'condition': rec.get('condition'), 'adaptive': rec.get('adaptive'),
@@ -139,7 +140,10 @@ class ResearchBridge:
             'provider': rec.get('provider'), 'source_domains': domains,
             'n_claims': len(rec['stageA'].get('claims', [])), 'claims_shown': spec.get('claims_shown'),
             'widgets': [w['type'] for w in spec.get('components', [])], 'topology': spec.get('topology'),
-            'layout_source': spec.get('source'), 'model_facts': rec['stageA'].get('model'),
+            'layout_source': spec.get('source'),
+            'layout_customized': bool(upref),
+            'layout_palette': ((spec.get('tokens') or {}).get('palette') or 'default'),
+            'model_facts': rec['stageA'].get('model'),
             'model_layout': spec.get('model'), 'ungrounded_removed': report.get('ungrounded_before_fix'),
             'evaluative_cells': report.get('evaluative_cells'), 'timings_ms': rec.get('timings_ms'),
         })

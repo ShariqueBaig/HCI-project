@@ -1,4 +1,4 @@
-import { Compass, ExternalLink, Pause, Play, Sparkles, Volume2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Compass, ExternalLink, Pause, Play, Sparkles, Volume2 } from 'lucide-react';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { apiPost } from '../../api';
 import type { Claim, SourceItem, StageA, ViewPolicyName } from '../../types';
@@ -6,6 +6,8 @@ import { UnifiedBreathing } from '../UnifiedBreathing';
 
 export interface GenCtx {
   searchId: string;
+  query: string;
+  canSaveJournal: boolean;
   policyName: ViewPolicyName;
   stageA: StageA;
   claims: Record<string, Claim>;
@@ -160,6 +162,8 @@ function CiteBadge({ id, source, onJump }: { id: string; source: SourceItem; onJ
 
 export function AnswerCard({ text, claim_ids, source_ids }: { text: string; claim_ids: string[]; source_ids: string[] }) {
   const g = useGen();
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const p = g.policyName;
   const isOverwhelmed = p === 'overwhelmed';
   const isFatigued = p === 'fatigued';
@@ -176,21 +180,68 @@ export function AnswerCard({ text, claim_ids, source_ids }: { text: string; clai
     ? 'Quick summary'
     : null;
 
+  const saveToJournal = async () => {
+    if (saved || saving) return;
+    setSaving(true);
+    try {
+      const cited = Array.from(
+        new Set([...(source_ids ?? []), ...(claim_ids ?? []).flatMap((c) => g.claims[c]?.source_ids ?? [])]),
+      )
+        .map((id) => g.sources[id])
+        .filter(Boolean)
+        .slice(0, 3)
+        .map((s) => `${s.title} (${s.url})`)
+        .join(' · ');
+      const note = `[Search: ${g.query}]\n${text}${cited ? `\nSources: ${cited}` : ''}`;
+      await apiPost('/api/app/journal/note', { note, reflection: 'Saved from Aura Search takeaway.' });
+      void apiPost('/api/search/event', { kind: 'save_takeaway', search_id: g.searchId, target: g.query.slice(0, 100) }).catch(() => undefined);
+      setSaved(true);
+    } catch {
+      /* ignore transient errors */
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section
       aria-label="Answer"
-      className={`rounded-xl border transition-colors ${isOverwhelmed || isFatigued ? 'p-6' : 'p-5'} ${isOverwhelmed ? 'border-l-4' : ''}`}
+      className={`rounded-xl border border-l-4 transition-colors ${isOverwhelmed || isFatigued ? 'p-6' : 'p-5'}`}
       style={{
         borderColor: isOverwhelmed || isEnergized ? 'var(--aura-calm)' : 'var(--aura-border)',
+        borderLeftColor: 'var(--aura-calm)',
         background: isOverwhelmed || isFatigued ? 'var(--aura-accent-soft)' : 'var(--aura-surface)',
         borderTopWidth: isEnergized ? '3px' : undefined,
       }}
     >
-      {eyebrow && (
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-calm)' }}>
-          {isEnergized && <Sparkles size={12} aria-hidden />}
-          {eyebrow}
-        </p>
+      {(eyebrow || g.canSaveJournal) && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          {eyebrow ? (
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-calm)' }}>
+              {isEnergized && <Sparkles size={12} aria-hidden />}
+              {eyebrow}
+            </p>
+          ) : (
+            <span />
+          )}
+          {g.canSaveJournal && (
+            <button
+              type="button"
+              disabled={saving || saved}
+              onClick={() => void saveToJournal()}
+              className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-medium transition-colors hover:border-[var(--aura-calm)] disabled:opacity-80"
+              style={{
+                borderColor: saved ? 'var(--aura-calm)' : 'var(--aura-border)',
+                background: saved ? 'var(--aura-accent-soft)' : 'var(--aura-surface-elev)',
+                color: saved ? 'var(--aura-calm)' : 'var(--aura-muted)',
+              }}
+              title="Save this cited takeaway to your Wellness Session Journal"
+            >
+              {saved ? <BookmarkCheck size={12} aria-hidden /> : <Bookmark size={12} aria-hidden />}
+              {saved ? 'Saved to journal' : 'Save takeaway'}
+            </button>
+          )}
+        </div>
       )}
       <p className="aura-readable text-[1.05rem]">
         {text}
@@ -202,18 +253,66 @@ export function AnswerCard({ text, claim_ids, source_ids }: { text: string; clai
 
 export function KeyFactsList({ claim_ids, title }: { claim_ids: string[]; title?: string }) {
   const g = useGen();
+  const [focusAxis, setFocusAxis] = useState<string | null>(null);
+  const axes = (g.stageA.comparison_axes ?? []).slice(0, 4);
+  const showPriority = axes.length >= 2 && claim_ids.length >= 3;
+  const matchesAxis = (text: string, axis: string | null) => {
+    if (!axis) return true;
+    const words = axis.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+    const low = text.toLowerCase();
+    return words.some((w) => low.includes(w));
+  };
+
   return (
     <section aria-label={title || 'Key facts'}>
-      <Heading>{title || 'Key facts'}</Heading>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <Heading>{title || 'Key facts'}</Heading>
+        {showPriority && (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Focus by priority">
+            <button
+              type="button"
+              onClick={() => setFocusAxis(null)}
+              className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+              style={{
+                borderColor: focusAxis === null ? 'var(--aura-calm)' : 'var(--aura-border)',
+                background: focusAxis === null ? 'var(--aura-accent-soft)' : 'var(--aura-surface)',
+                color: focusAxis === null ? 'var(--aura-calm)' : 'var(--aura-muted)',
+              }}
+            >
+              All
+            </button>
+            {axes.map((ax) => (
+              <button
+                key={ax}
+                type="button"
+                onClick={() => setFocusAxis((cur) => (cur === ax ? null : ax))}
+                className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  borderColor: focusAxis === ax ? 'var(--aura-calm)' : 'var(--aura-border)',
+                  background: focusAxis === ax ? 'var(--aura-accent-soft)' : 'var(--aura-surface)',
+                  color: focusAxis === ax ? 'var(--aura-calm)' : 'var(--aura-muted)',
+                }}
+              >
+                {ax}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       <ul className="aura-readable space-y-2.5">
         {claim_ids.map((id) => {
           const c = g.claims[id];
           if (!c) return null;
+          const hit = matchesAxis(c.text, focusAxis);
           return (
-            <li key={id} className="flex gap-3">
+            <li
+              key={id}
+              className="flex gap-3 rounded-lg transition-opacity duration-150"
+              style={{ opacity: focusAxis && !hit ? 0.38 : 1 }}
+            >
               <span
                 className="mt-2.5 h-2 w-2 shrink-0 rounded-full"
-                style={{ background: c.importance === 3 ? 'var(--aura-calm)' : 'var(--aura-subtle)' }}
+                style={{ background: c.importance === 3 || (focusAxis && hit) ? 'var(--aura-calm)' : 'var(--aura-subtle)' }}
                 aria-hidden
               />
               <span>
@@ -289,11 +388,98 @@ export function ComparisonTable({ columns, rows, claim_ids }: {
   rows: { axis: string; cells: string[] }[];
   claim_ids: string[];
 }) {
+  const g = useGen();
+  const isCalmMode = g.policyName === 'overwhelmed' || g.policyName === 'disoriented';
+  const [showFullTable, setShowFullTable] = useState(false);
+  const [activeAxis, setActiveAxis] = useState<string | null>(null);
+
+  if (isCalmMode && !showFullTable && columns.length >= 2 && rows.length > 0) {
+    return (
+      <section aria-label="Decision helper">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <Heading>
+            Quick decision guide <Cites claimIds={claim_ids} />
+          </Heading>
+          <button
+            type="button"
+            onClick={() => setShowFullTable(true)}
+            className="rounded-lg border px-2.5 py-1 text-xs font-medium hover:border-[var(--aura-calm)]"
+            style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-calm)' }}
+          >
+            View full table
+          </button>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {columns.map((col, colIdx) => (
+            <div key={col} className="rounded-xl border p-4" style={card}>
+              <h3 className="text-sm font-semibold" style={{ color: 'var(--aura-calm)' }}>
+                Pick {col} if you want…
+              </h3>
+              <ul className="mt-2 space-y-1.5 text-sm">
+                {rows.slice(0, 4).map((r) => (
+                  <li key={r.axis} className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-medium" style={muted}>{r.axis}:</span>
+                    <span className="text-right font-medium">{r.cells[colIdx] || '—'}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Comparison">
-      <Heading>
-        Comparison <Cites claimIds={claim_ids} />
-      </Heading>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <Heading>
+          Comparison <Cites claimIds={claim_ids} />
+        </Heading>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {rows.length >= 2 && (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Highlight comparison priority">
+              <button
+                type="button"
+                onClick={() => setActiveAxis(null)}
+                className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                style={{
+                  borderColor: activeAxis === null ? 'var(--aura-calm)' : 'var(--aura-border)',
+                  background: activeAxis === null ? 'var(--aura-accent-soft)' : 'var(--aura-surface)',
+                  color: activeAxis === null ? 'var(--aura-calm)' : 'var(--aura-muted)',
+                }}
+              >
+                All
+              </button>
+              {rows.map((r) => (
+                <button
+                  key={r.axis}
+                  type="button"
+                  onClick={() => setActiveAxis((cur) => (cur === r.axis ? null : r.axis))}
+                  className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                  style={{
+                    borderColor: activeAxis === r.axis ? 'var(--aura-calm)' : 'var(--aura-border)',
+                    background: activeAxis === r.axis ? 'var(--aura-accent-soft)' : 'var(--aura-surface)',
+                    color: activeAxis === r.axis ? 'var(--aura-calm)' : 'var(--aura-muted)',
+                  }}
+                >
+                  {r.axis}
+                </button>
+              ))}
+            </div>
+          )}
+          {isCalmMode && (
+            <button
+              type="button"
+              onClick={() => setShowFullTable(false)}
+              className="rounded-lg border px-2 py-0.5 text-[11px] font-medium"
+              style={{ borderColor: 'var(--aura-border-interactive)', color: 'var(--aura-calm)' }}
+            >
+              Decision cards
+            </button>
+          )}
+        </div>
+      </div>
       <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--aura-border)' }}>
         <table className="aura-readable w-full text-left text-sm">
           <thead style={{ background: 'var(--aura-accent-soft)' }}>
@@ -305,12 +491,25 @@ export function ComparisonTable({ columns, rows, claim_ids }: {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
-              <tr key={r.axis} className="border-t" style={{ borderColor: 'var(--aura-border)' }}>
-                <th className="px-3 py-2 font-medium" style={muted} scope="row">{r.axis}</th>
-                {r.cells.map((c, i) => <td key={i} className="px-3 py-2">{c}</td>)}
-              </tr>
-            ))}
+            {rows.map((r) => {
+              const highlighted = activeAxis === r.axis;
+              return (
+                <tr
+                  key={r.axis}
+                  className="border-t transition-colors"
+                  style={{
+                    borderColor: 'var(--aura-border)',
+                    background: highlighted ? 'var(--aura-accent-soft)' : undefined,
+                    opacity: activeAxis && !highlighted ? 0.55 : 1,
+                  }}
+                >
+                  <th className="px-3 py-2 font-medium" style={highlighted ? { color: 'var(--aura-calm)' } : muted} scope="row">
+                    {r.axis}
+                  </th>
+                  {r.cells.map((c, i) => <td key={i} className="px-3 py-2">{c}</td>)}
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

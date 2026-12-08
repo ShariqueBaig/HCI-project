@@ -146,6 +146,58 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "comparison",
+    "diagram": {
+      "title": "How LCD vs OLED Light Pixels",
+      "kind": "cause_effect",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "OLED: per-pixel light",
+          "detail": "Each pixel lights individually for infinite contrast and fast response.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "LCD: backlight + Mini-LED",
+          "detail": "Uses a shared or zoned backlight; affordable and burn-in resistant.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Best fit by use",
+          "detail": "OLED excels in movies/gaming; LCD excels in bright office work.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "vs"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "guides"
+        }
+      ]
+    }
   }
 }

@@ -377,7 +377,9 @@ class ResearchCollector:
             'provider': g('provider'), 'source_domains': list(g('source_domains') or [])[:10],
             'n_claims': g('n_claims'), 'claims_shown': list(g('claims_shown') or [])[:20],
             'widgets': list(g('widgets') or [])[:12], 'topology': g('topology'),
-            'layout_source': g('layout_source'), 'model_facts': g('model_facts'),
+            'layout_source': g('layout_source'), 'layout_customized': bool(g('layout_customized', False)),
+            'layout_palette': (str(g('layout_palette') or 'default')[:24]),
+            'model_facts': g('model_facts'),
             'model_layout': g('model_layout'), 'ungrounded_removed': g('ungrounded_removed'),
             'evaluative_cells': g('evaluative_cells'),
             'timings_ms': {k: v for k, v in (g('timings_ms') or {}).items()
@@ -393,7 +395,10 @@ class ResearchCollector:
                      'followup', 'clarifier', 'facet', 'rage_click', 'hesitation',
                      'scroll_thrash', 'hover_abandon',
                      'camera_on', 'camera_off', 'task_timeout',
-                     'mood_sim_start', 'mood_sim_stop')     # so analysis can drop simulated spans
+                     'mood_sim_start', 'mood_sim_stop',
+                     'layout_pref_confirm', 'layout_pref_preset', 'layout_pref_custom',
+                     'layout_pref_reset', 'layout_customize', 'followup_bar',
+                     'why_layout_open', 'save_takeaway')     # so analysis can drop simulated spans
 
     def log_search_event(self, kind, search_id=None, target=None, origin=None, reason=None,
                          latency_s=None):
@@ -690,6 +695,7 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
                    'camera', 'camera_valence', 'camera_arousal',
                    'reformulation', 'query_uncertain', 'provider', 'source_domains', 'n_sources',
                    'n_claims', 'claims_shown', 'n_claims_shown', 'widgets', 'topology', 'layout_source',
+                   'layout_customized', 'layout_palette',
                    'model_facts', 'model_layout', 'ungrounded_removed', 'evaluative_cells',
                    'ms_retrieval', 'ms_stageA', 'ms_stageB', 'ms_total',
                    'typing_kps', 'typing_error_rate',
@@ -858,6 +864,8 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
                     claims_shown='|'.join(str(x) for x in (r.get('claims_shown') or [])),
                     n_claims_shown=len(r.get('claims_shown') or []),
                     widgets='|'.join(r.get('widgets') or []),
+                    layout_customized=bool(r.get('layout_customized', False)),
+                    layout_palette=r.get('layout_palette') or 'default',
                     ms_retrieval=tm.get('retrieval'),
                     ms_stageA=tm.get('stageA'),
                     ms_stageB=tm.get('stageB'),

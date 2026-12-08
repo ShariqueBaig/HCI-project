@@ -140,6 +140,73 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "process",
+    "diagram": {
+      "title": "How MRI Creates Images",
+      "kind": "flow",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Strong magnet aligns protons",
+          "detail": "Aligns hydrogen protons in the body without ionising radiation.",
+          "source_ids": [
+            "s1",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "RF pulses disturb alignment",
+          "detail": "Radiofrequency pulses tip protons out of equilibrium.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Protons emit signals",
+          "detail": "Different soft tissues emit signals at different rates as they relax.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Sensors build image",
+          "detail": "MRI sensors and gradients encode signals into detailed images.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4",
+            "s5"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "pulse"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "relax"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "reconstruct"
+        }
+      ]
+    }
   }
 }

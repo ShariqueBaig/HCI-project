@@ -147,6 +147,92 @@
     ],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "how_to",
+    "diagram": {
+      "title": "Emergency Water Purification Flow",
+      "kind": "flow",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Filter cloudy water",
+          "detail": "Use a cloth or filter to remove sediment first.",
+          "source_ids": [
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Rolling boil (1–3 min)",
+          "detail": "Boil 1 minute (3 minutes above 6,500 feet) to kill pathogens.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Or 8 drops bleach / gal",
+          "detail": "Unscented household bleach mixed and left for 30 minutes.",
+          "source_ids": [
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Cool & store safely",
+          "detail": "Store disinfected water in a clean, covered container.",
+          "source_ids": [
+            "s1",
+            "s2"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "heat"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "alt"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "store"
+        }
+      ]
+    },
+    "metrics": {
+      "title": "Boiling Time by Altitude",
+      "unit": "minutes",
+      "items": [
+        {
+          "label": "Standard altitude",
+          "value": 1.0,
+          "display": "1 minute",
+          "source_ids": [
+            "s1",
+            "s2"
+          ]
+        },
+        {
+          "label": "Above 6,500 feet",
+          "value": 3.0,
+          "display": "3 minutes",
+          "source_ids": [
+            "s1",
+            "s2"
+          ]
+        }
+      ]
+    }
   }
 }

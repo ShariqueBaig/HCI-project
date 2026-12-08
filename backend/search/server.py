@@ -56,9 +56,13 @@ class BehaviourEvent(BaseModel):
 
 
 class SearchInteractionEvent(BaseModel):
-    kind: str = Field(pattern='^(source_open|followup|clarifier|facet)$')
+    kind: str = Field(pattern='^(source_open|followup|clarifier|facet|followup_bar|why_layout_open|save_takeaway)$')
     search_id: Optional[str] = Field(default=None, max_length=40)
     target: Optional[str] = Field(default=None, max_length=200)
+
+
+class FollowUpResolveRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=240)
 
 
 class ExportRequest(BaseModel):
@@ -70,6 +74,30 @@ MAX_SEARCHES = 50
 
 class RerenderRequest(BaseModel):
     policy: str = Field(pattern='^(neutral|focused|overwhelmed|fatigued|energized|disoriented)$')
+    ignore_preference: bool = False
+
+
+class LayoutPreferenceSave(BaseModel):
+    state: str = Field(pattern='^(neutral|focused|overwhelmed|fatigued|energized|disoriented)$')
+    preference: dict = Field(default_factory=dict)
+    search_id: Optional[str] = Field(default=None, max_length=40)
+    action: str = Field(default='confirm', pattern='^(confirm|preset|custom)$')
+
+
+class LayoutPreferenceReset(BaseModel):
+    state: Optional[str] = Field(default=None, pattern='^(neutral|focused|overwhelmed|fatigued|energized|disoriented)$')
+    search_id: Optional[str] = Field(default=None, max_length=40)
+
+
+class AlternativesRequest(BaseModel):
+    policy: Optional[str] = Field(default=None, pattern='^(neutral|focused|overwhelmed|fatigued|energized|disoriented)$')
+
+
+class CustomizeLayoutRequest(BaseModel):
+    state: str = Field(pattern='^(neutral|focused|overwhelmed|fatigued|energized|disoriented)$')
+    issues: list = Field(default_factory=list, max_length=12)
+    feedback: str = Field(default='', max_length=300)
+    base_preference: Optional[dict] = None
 
 
 class ViewChoice(BaseModel):
@@ -204,7 +232,22 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
 
     from backend.search.composer import state_summary_from
     from backend.search.policy import get_policy
+    from backend.search.preferences import (
+        apply_preference,
+        pick_contrasting_presets,
+        synthesize_preference,
+    )
     from backend.search.validator import referenced_claims
+
+    def _is_study_isolated(condition=None):
+        cond = condition or (controller.settings.get('study_condition') if controller else None)
+        return cond in ('control', 'yoked')
+
+    def _with_user_preference(policy, condition=None):
+        if not controller or _is_study_isolated(condition):
+            return policy
+        pref = controller.get_layout_preferences().get(policy['name'])
+        return apply_preference(policy, pref) if pref else policy
 
     def _compose(rec, policy, state_summary):
         cache = rec['_specs']
@@ -251,16 +294,19 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         adaptive = bool((snap or {}).get('adaptive', False))
         if not adaptive:
             return get_policy('neutral'), False
+        cond = (store.get() or {}).get('condition')
         if (snap or {}).get('simulation'):
-            return (snap or {}).get('policy') or get_policy('neutral'), True
+            pol = (snap or {}).get('policy') or get_policy('neutral')
+            return _with_user_preference(pol, cond), True
         if controller:
             auto_adapt = bool(controller.settings.get('auto_adapt', True))
             override = (controller.settings.get('view_mode_override') or '').strip()
             if override:
-                return get_policy(override), True
+                return _with_user_preference(get_policy(override), cond), True
             if not auto_adapt:
-                return get_policy('neutral'), True
-        return (snap or {}).get('policy') or get_policy('neutral'), True
+                return _with_user_preference(get_policy('neutral'), cond), True
+        pol = (snap or {}).get('policy') or get_policy('neutral')
+        return _with_user_preference(pol, cond), True
 
     @app.middleware('http')
     async def require_token(request: Request, call_next):
@@ -356,7 +402,8 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     def _run_stage_a(query, res, sources):
         if getattr(res, 'stageA', None):
             return dict(res.stageA, cached=True, frozen=True)
-        return stage_a.run(query, sources)
+        media = [m.to_dict() for m in (getattr(res, 'media', None) or [])]
+        return stage_a.run(query, sources, media=media)
 
     @app.post('/api/search')
     def search(body: SearchRequest):
@@ -429,6 +476,8 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         rec = _get(search_id)
         t0 = time.perf_counter()
         policy = get_policy(body.policy)
+        if not body.ignore_preference:
+            policy = _with_user_preference(policy, rec.get('condition'))
         summary = None if body.policy == 'neutral' else {
             'state': body.policy, 'confidence': None, 'why': ['layout selected by user']}
         live_fused = (hub.current() or {}).get('fused') if store.get() else None
@@ -441,6 +490,141 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
                               search_id, target=body.policy)
         return {'search_id': search_id, 'policy': policy, 'spec': spec,
                 'ms': round((time.perf_counter() - t0) * 1000)}
+
+    @app.get('/api/layout-preferences')
+    def get_layout_preferences():
+        return {'preferences': controller.get_layout_preferences() if controller else {}}
+
+    @app.post('/api/layout-preferences')
+    def save_layout_preference(body: LayoutPreferenceSave):
+        if _is_study_isolated():
+            raise HTTPException(status_code=403, detail='Layout customization is disabled during Control/Yoked study blocks.')
+        pref_in = dict(body.preference or {}, confirmed=True, updated_at=time.time())
+        prefs = controller.set_layout_preference(body.state, pref_in) if controller else {body.state: pref_in}
+        research.record_event('layout_pref_' + body.action, body.search_id, target=body.state)
+        out = {'ok': True, 'preferences': prefs}
+        if body.search_id and body.search_id in searches:
+            rec = searches[body.search_id]
+            policy = apply_preference(get_policy(body.state), prefs[body.state])
+            summary = None if body.state == 'neutral' else {'state': body.state, 'confidence': None,
+                                                            'why': ['layout confirmed by user']}
+            out['policy'] = policy
+            out['spec'] = _compose(rec, policy, summary)
+        return out
+
+    @app.post('/api/layout-preferences/reset')
+    def reset_layout_preference(body: LayoutPreferenceReset):
+        prefs = controller.reset_layout_preference(body.state) if controller else {}
+        research.record_event('layout_pref_reset', body.search_id, target=body.state)
+        out = {'ok': True, 'preferences': prefs}
+        if body.search_id and body.search_id in searches and body.state:
+            rec = searches[body.search_id]
+            policy = get_policy(body.state)
+            summary = None if body.state == 'neutral' else {'state': body.state, 'confidence': None,
+                                                            'why': ['layout reset to default']}
+            out['policy'] = policy
+            out['spec'] = _compose(rec, policy, summary)
+        return out
+
+    @app.post('/api/search/{search_id}/alternatives')
+    def layout_alternatives(search_id: str, body: Optional[AlternativesRequest] = None):
+        rec = _get(search_id)
+        state_name = (body.policy if body and body.policy else None) or (rec.get('policy') or {}).get('name') or 'focused'
+        cur_policy = _with_user_preference(get_policy(state_name), rec.get('condition'))
+        presets = pick_contrasting_presets(cur_policy, count=3)
+        alts = []
+        for preset in presets:
+            alt_pol = apply_preference(get_policy(state_name), preset['preference'])
+            spec = composer.compose(
+                rec['query'], rec['stageA'], rec['_sources_full'], alt_pol,
+                None if state_name == 'neutral' else {'state': state_name, 'confidence': None, 'why': ['preview']},
+                trail=rec['_trail'], use_llm=False,
+            )
+            spec['claims_shown'] = sorted(referenced_claims(spec))
+            alts.append({
+                'id': preset['id'],
+                'label': preset['label'],
+                'description': preset['description'],
+                'badges': preset['badges'],
+                'preference': preset['preference'],
+                'policy': alt_pol,
+                'spec': spec,
+            })
+        return {'search_id': search_id, 'state': state_name, 'alternatives': alts}
+
+    @app.post('/api/search/{search_id}/customize')
+    def customize_layout(search_id: str, body: CustomizeLayoutRequest):
+        rec = _get(search_id)
+        if _is_study_isolated(rec.get('condition')):
+            raise HTTPException(status_code=403, detail='Layout customization is disabled during Control/Yoked study blocks.')
+        base = get_policy(body.state)
+        pref = synthesize_preference(base, issues=body.issues, feedback=body.feedback,
+                                     llm=getattr(stage_a, 'llm', None),
+                                     base_preference=body.base_preference)
+        custom_pol = apply_preference(base, pref)
+        summary = None if body.state == 'neutral' else {
+            'state': body.state, 'confidence': None,
+            'why': ['user requested custom layout: ' + (body.feedback or ', '.join(body.issues))[:100]],
+        }
+        spec = composer.compose(
+            rec['query'], rec['stageA'], rec['_sources_full'], custom_pol,
+            summary, trail=rec['_trail'], history=rec['_history'], use_llm=True,
+        )
+        spec['claims_shown'] = sorted(referenced_claims(spec))
+        research.record_event('layout_customize', search_id, target=body.state)
+        return {'search_id': search_id, 'state': body.state, 'preference': pref,
+                'policy': custom_pol, 'spec': spec}
+
+    @app.post('/api/search/{search_id}/followup')
+    def resolve_followup(search_id: str, body: FollowUpResolveRequest):
+        import re as _re
+        rec = _get(search_id)
+        q_raw = ' '.join(body.question.split()).strip()
+        if not q_raw:
+            raise HTTPException(status_code=422, detail='empty follow-up')
+        sa = rec.get('stageA') or {}
+        ent = sa.get('entity') or {}
+        ents = sa.get('key_entities') or []
+        subject = (ent.get('name') or (ents[0] if ents else '') or '').strip()
+        resolved = q_raw
+        needs_context = (
+            bool(subject)
+            and subject.lower() not in q_raw.lower()
+            and (
+                bool(_re.search(r'\b(he|she|they|it|him|her|them|his|their|its|this|that|these|those)\b', q_raw, _re.I))
+                or len(q_raw.split()) < 8
+            )
+        )
+        if needs_context:
+            llm = getattr(stage_a, 'llm', None)
+            rewritten = ''
+            if llm is not None and getattr(llm, 'key', ''):
+                try:
+                    raw_res, _ = llm.complete_json(
+                        [
+                            {'role': 'system',
+                             'content': 'Rewrite a follow-up search question into a standalone web search query (<=14 words) '
+                                        'by replacing pronouns with the subject. Return ONLY JSON: {"query": "..."}.'},
+                            {'role': 'user',
+                             'content': json.dumps({
+                                 'previous_query': rec.get('query', ''),
+                                 'subject': subject,
+                                 'followup': q_raw,
+                             }, ensure_ascii=False)},
+                        ],
+                        max_tokens=80, timeout=8, temperature=0.0,
+                    )
+                    if isinstance(raw_res, dict) and isinstance(raw_res.get('query'), str):
+                        rewritten = ' '.join(raw_res['query'].split()).strip()[:200]
+                except Exception:
+                    rewritten = ''
+            if rewritten:
+                resolved = rewritten
+            else:
+                cleaned = _re.sub(r'^(?:what about|tell me more about|and|what|how about)\s+', '', q_raw, flags=_re.I).strip()
+                resolved = '{} {}'.format(subject, cleaned or q_raw).strip()[:200]
+        research.record_event('followup_bar', search_id, target=resolved[:120])
+        return {'resolved_query': resolved, 'subject': subject or rec.get('query', '')}
 
     @app.post('/api/search/{search_id}/view')
     def view_choice(search_id: str, body: ViewChoice):

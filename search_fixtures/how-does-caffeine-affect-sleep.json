@@ -116,6 +116,50 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "process",
+    "diagram": {
+      "title": "How Caffeine Disrupts Sleep",
+      "kind": "cause_effect",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Blocks adenosine",
+          "detail": "Caffeine blocks adenosine receptors that normally promote sleep.",
+          "source_ids": [
+            "s1"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Increases wakefulness",
+          "detail": "Blocking sleep signals increases alertness and delays sleep onset.",
+          "source_ids": [
+            "s1",
+            "s3"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Reduces deep & REM sleep",
+          "detail": "Reduces slow-wave sleep early and REM sleep later in the cycle.",
+          "source_ids": [
+            "s3"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "leads to"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "disrupts"
+        }
+      ]
+    }
   }
 }

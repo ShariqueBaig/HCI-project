@@ -127,6 +127,10 @@ export interface FusedState {
   transitions: number;
 }
 
+export type PaletteId = 'default' | 'ocean' | 'emerald' | 'amber' | 'violet' | 'rose' | 'mono';
+export type CardStyleId = 'default' | 'elevated' | 'minimal' | 'bordered';
+export type FontFamilyId = 'sans' | 'serif' | 'mono';
+
 export interface Policy {
   name: ViewPolicyName;
   label: string;
@@ -143,7 +147,15 @@ export interface Policy {
   show_sources_inline: boolean;
   proactive: { clarifiers: boolean; followups: boolean; breathing_nudge: boolean };
   allow_custom_widget: boolean;
-  tokens: { targetScale: number; typographyScale: number; lineHeight: number; accent: 'calm' | 'mild' | 'elev' };
+  tokens: {
+    targetScale: number;
+    typographyScale: number;
+    lineHeight: number;
+    accent: 'calm' | 'mild' | 'elev';
+    palette?: PaletteId;
+    cardStyle?: CardStyleId;
+    fontFamily?: FontFamilyId;
+  };
 }
 
 export interface Proposal {
@@ -191,6 +203,7 @@ export interface AppStatus {
     auto_adapt: boolean;
     view_mode_override: string;
     onboarding_complete: boolean;
+    layout_preferences?: Record<string, LayoutPreference>;
     brightness: number;
     color_temp: number;
     focus_blocking: boolean;
@@ -280,7 +293,8 @@ export interface StatePayload {
 export type WidgetType =
   | 'AnswerCard' | 'KeyFactsList' | 'GuidedSteps' | 'ComparisonTable' | 'ProsCons' | 'Timeline'
   | 'SourceList' | 'FacetChips' | 'FollowUpChips' | 'ClarifierChips' | 'QueryTrail'
-  | 'BreathingNudge' | 'ReadAloud';
+  | 'BreathingNudge' | 'ReadAloud'
+  | 'EntityCard' | 'VisualDiagram' | 'MetricVisual';
 
 export interface SpecComponent {
   id: string;
@@ -328,6 +342,65 @@ export interface Claim {
   importance: 1 | 2 | 3;
 }
 
+export interface EntityFact {
+  label: string;
+  value: string;
+  source_ids: string[];
+}
+
+export interface EntityInfo {
+  name: string;
+  kind: 'person' | 'place' | 'organization' | 'object' | 'concept';
+  subtitle: string;
+  image_id: string | null;
+  image_url: string | null;
+  image_caption: string;
+  image_source: string;
+  image_domain: string;
+  facts: EntityFact[];
+}
+
+export interface GalleryItem {
+  image_id: string;
+  url: string;
+  caption: string;
+  source: string;
+  domain: string;
+}
+
+export interface DiagramNode {
+  id: string;
+  label: string;
+  detail: string;
+  source_ids: string[];
+}
+
+export interface DiagramEdge {
+  from: string;
+  to: string;
+  label?: string;
+}
+
+export interface DiagramData {
+  title: string;
+  kind: 'flow' | 'cycle' | 'cause_effect' | 'hierarchy';
+  nodes: DiagramNode[];
+  edges: DiagramEdge[];
+}
+
+export interface MetricItem {
+  label: string;
+  value: number;
+  display: string;
+  source_ids: string[];
+}
+
+export interface MetricsData {
+  title: string;
+  unit: string;
+  items: MetricItem[];
+}
+
 export interface StageA {
   tldr: string;
   tldr_source_ids: string[];
@@ -335,6 +408,11 @@ export interface StageA {
   key_entities: string[];
   comparison_axes: string[];
   steps: string[];
+  intent?: string;
+  entity?: EntityInfo | null;
+  gallery?: GalleryItem[];
+  diagram?: DiagramData | null;
+  metrics?: MetricsData | null;
   used_llm: boolean;
   model: string | null;
   note: string;
@@ -376,6 +454,58 @@ export interface RerenderResponse {
   policy: Policy;
   spec: Spec;
   ms: number;
+}
+
+export interface LayoutPreference {
+  confirmed?: boolean;
+  label?: string;
+  preset_id?: string | null;
+  topology?: 'stack' | 'split' | 'stepper' | null;
+  density?: 'sparse' | 'regular' | 'dense' | null;
+  palette?: PaletteId | null;
+  card_style?: CardStyleId | null;
+  font_family?: FontFamilyId | null;
+  answer_word_budget?: number | null;
+  max_key_facts?: number | null;
+  visual_budget?: number | null;
+  compact_sources?: boolean | null;
+  preferred_widgets?: WidgetType[];
+  hidden_widgets?: WidgetType[];
+  typography_scale?: number | null;
+  target_scale?: number | null;
+  custom_note?: string;
+  updated_at?: number;
+}
+
+export interface LayoutAlternative {
+  id: string;
+  label: string;
+  description: string;
+  badges: string[];
+  preference: LayoutPreference;
+  policy: Policy;
+  spec: Spec;
+}
+
+export interface AlternativesResponse {
+  search_id: string;
+  state: ViewPolicyName;
+  alternatives: LayoutAlternative[];
+}
+
+export interface CustomizeLayoutResponse {
+  search_id: string;
+  state: ViewPolicyName;
+  preference: LayoutPreference;
+  policy: Policy;
+  spec: Spec;
+}
+
+export interface LayoutPreferenceSaveResponse {
+  ok: boolean;
+  preferences: Record<string, LayoutPreference>;
+  policy?: Policy;
+  spec?: Spec;
 }
 
 export interface FixtureInfo {

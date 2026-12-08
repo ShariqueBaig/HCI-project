@@ -1,6 +1,8 @@
 import { Component, useMemo, useState } from 'react';
+import { getLayoutTokenStyle } from '../../palettes';
 import type { SearchResponse, Spec, SpecComponent, ThemeId, ViewPolicyName } from '../../types';
 import { CustomWidgetFrame } from './CustomWidgetFrame';
+import { EntityCard, MetricVisual, VisualDiagram } from './VisualWidgets';
 import {
   AnswerCard, BreathingNudge, ClarifierChips, ComparisonTable, Ctx, FacetChips, FollowUpChips,
   GuidedSteps, KeyFactsList, ProsCons, QueryTrail, ReadAloud, SourceList, Timeline,
@@ -11,16 +13,8 @@ import {
 const WIDGETS: Record<SpecComponent['type'], React.ComponentType<any>> = {
   AnswerCard, KeyFactsList, GuidedSteps, ComparisonTable, ProsCons, Timeline, SourceList,
   FacetChips, FollowUpChips, ClarifierChips, QueryTrail, BreathingNudge, ReadAloud,
+  EntityCard, VisualDiagram, MetricVisual,
 };
-
-function tokenStyle(spec: Spec): React.CSSProperties {
-  const t = spec.tokens ?? { targetScale: 1, typographyScale: 1, lineHeight: 1.55 };
-  return {
-    '--aura-target-scale': String(t.targetScale),
-    '--aura-type-scale': String(t.typographyScale),
-    '--aura-line-height': String(t.lineHeight),
-  } as React.CSSProperties;
-}
 
 class WidgetBoundary extends Component<{ type: string; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -42,6 +36,7 @@ export function GenUIRenderer({
   theme = 'dark',
   checkedSteps,
   onToggleStep,
+  canSaveJournal = false,
 }: {
   data: SearchResponse;
   spec: Spec;
@@ -49,6 +44,7 @@ export function GenUIRenderer({
   theme?: ThemeId;
   checkedSteps?: Set<number>;
   onToggleStep?: (index: number) => void;
+  canSaveJournal?: boolean;
 }) {
   const [focusSource, setFocusSource] = useState<string | null>(null);
   const [localSteps, setLocalSteps] = useState<Set<number>>(new Set());
@@ -67,6 +63,8 @@ export function GenUIRenderer({
     const answer = spec.components.find((c) => c.type === 'AnswerCard')?.props.text ?? data.stageA.tldr;
     return {
       searchId: data.search_id,
+      query: data.query,
+      canSaveJournal,
       policyName: (spec.policy as ViewPolicyName) || 'neutral',
       stageA: data.stageA,
       claims: Object.fromEntries(data.stageA.claims.map((c) => [c.id, c])),
@@ -82,7 +80,7 @@ export function GenUIRenderer({
       checkedSteps: activeSteps,
       onToggleStep: toggleStep,
     };
-  }, [data, spec, focusSource, onQuery, activeSteps, toggleStep]);
+  }, [data, spec, focusSource, onQuery, activeSteps, toggleStep, canSaveJournal]);
 
   const render = (c: SpecComponent, idx: number) => {
     const W = WIDGETS[c.type];
@@ -93,7 +91,9 @@ export function GenUIRenderer({
         className="aura-fade-up"
         style={{ animationDelay: `${Math.min(idx * 45, 225)}ms` }}
       >
-        <WidgetBoundary type={c.type}><W {...c.props} /></WidgetBoundary>
+        <WidgetBoundary type={c.type}>
+          <W {...c.props} {...(c.type === 'EntityCard' ? { region: c.region } : {})} />
+        </WidgetBoundary>
       </div>
     ) : null;
   };
@@ -111,16 +111,18 @@ export function GenUIRenderer({
     </div>
   );
 
+  const stageStyle = getLayoutTokenStyle(spec.tokens, theme);
+
   return (
     <Ctx.Provider value={ctx}>
-      <div className="@container" style={tokenStyle(spec)}>
+      <div className="@container" style={stageStyle}>
         {spec.topology === 'split' && side.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
+          <div className="grid grid-cols-1 gap-6 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,21rem)]">
             <div className="flex min-w-0 flex-col gap-6">{main.map(render)}{custom}</div>
             <aside className="flex min-w-0 flex-col gap-6">{side.map(render)}</aside>
           </div>
         ) : (
-          <div className={`flex flex-col ${spec.topology === 'stepper' ? 'mx-auto max-w-xl gap-7' : 'gap-6'}`}>
+          <div className={`flex flex-col ${spec.topology === 'stepper' ? 'mx-auto max-w-2xl gap-7' : 'gap-6'}`}>
             {spec.components.map(render)}
             {custom}
           </div>

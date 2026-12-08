@@ -14,6 +14,7 @@ Record a fixture (uses the live chain, skipping fixtures):
     python -m backend.search.providers record "how does caffeine affect sleep"
 """
 import argparse
+import concurrent.futures
 import json
 import os
 import re
@@ -23,7 +24,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import asdict, dataclass, field
 
-from backend.paths import base_dir, resource_dirs
+from backend.paths import base_dir, bundled_json, resource_dirs
 
 USER_AGENT = 'AuraSearch/0.1 (HCI research prototype)'
 MAX_CONTENT_CHARS = 2500
@@ -51,16 +52,33 @@ class Source:
 
 
 @dataclass
+class MediaCandidate:
+    id: str                 # 'm1', 'm2', ... -- stable within one search
+    url: str
+    description: str = ''
+    title: str = ''
+    source: str = ''        # 'wikipedia' | 'tavily' | 'fixture'
+    domain: str = ''
+    width: int = 0
+    height: int = 0
+
+    def to_dict(self):
+        return asdict(self)
+
+
+@dataclass
 class SearchResult:
     query: str
     provider: str
     sources: list = field(default_factory=list)
     note: str = ''          # e.g. why a provider was skipped
     stageA: dict = None     # optional frozen Stage A claims for reproducible study fixtures
+    media: list = field(default_factory=list)
 
     def to_dict(self):
         return {'query': self.query, 'provider': self.provider, 'note': self.note,
-                'sources': [s.to_dict() for s in self.sources]}
+                'sources': [s.to_dict() for s in self.sources],
+                'media': [m.to_dict() for m in self.media]}
 
 
 class ProviderError(RuntimeError):
@@ -109,6 +127,55 @@ def _renumber(sources):
     for i, s in enumerate(sources, 1):
         s.id = 's{}'.format(i)
     return sources
+
+
+_JUNK_IMAGE_EXT = ('.svg', '.ico', '.gif')
+_JUNK_IMAGE_TOKENS = re.compile(
+    r'(?:^|[/._-])(?:favicon|logo|icon|sprite|badge|default-avatar|no-avatar|gravatar|blank-avatar|placeholder|pixel|tracking|1x1|default-profile)(?:$|[/._-])',
+    re.IGNORECASE,
+)
+
+
+def _is_usable_image_url(url):
+    u = (url or '').strip()
+    if not (u.startswith('http://') or u.startswith('https://')):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(u)
+    except Exception:
+        return False
+    if not parsed.netloc:
+        return False
+    path = (parsed.path or '').lower()
+    if any(path.endswith(ext) for ext in _JUNK_IMAGE_EXT):
+        return False
+    if _JUNK_IMAGE_TOKENS.search(path):
+        return False
+    return True
+
+
+def _url_domain(url):
+    try:
+        return urllib.parse.urlparse(url).netloc.replace('www.', '')
+    except Exception:
+        return ''
+
+
+def _renumber_media(items, limit=8):
+    out, seen = [], set()
+    for m in items:
+        u = (m.url or '').strip()
+        key = u.rstrip('/').lower()
+        if not u or key in seen:
+            continue
+        seen.add(key)
+        m.id = 'm{}'.format(len(out) + 1)
+        if not m.domain:
+            m.domain = _url_domain(u)
+        out.append(m)
+        if len(out) >= limit:
+            break
+    return out
 
 
 # ---------------------------------------------------------------- fixtures --
@@ -161,10 +228,13 @@ class FixtureProvider:
         if not fx:
             return None
         srcs = [Source(**{**s, 'provider': s.get('provider') or 'fixture'}) for s in fx['sources'][:k]]
+        media = [MediaCandidate(**{**m, 'source': m.get('source') or 'fixture'})
+                 for m in (fx.get('media') or []) if isinstance(m, dict) and _is_usable_image_url(m.get('url'))]
         return SearchResult(query=query, provider='fixture', sources=_renumber(srcs),
                             note='recorded {} via {}'.format(fx.get('recorded_at', '?'),
                                                              fx.get('recorded_provider', '?')),
-                            stageA=fx.get('stageA'))
+                            stageA=fx.get('stageA'),
+                            media=_renumber_media(media, 8))
 
 
 # ------------------------------------------------------------------ Tavily --
@@ -175,6 +245,9 @@ def load_secret(name, env):
             v = json.load(f).get(name, '')
     except Exception:
         v = ''
+    v = (v or '').strip()
+    if not v or v.startswith('YOUR_'):
+        v = (bundled_json('secrets.json').get(name) or '').strip()
     v = (v or os.environ.get(env, '')).strip()
     return '' if v.startswith('YOUR_') else v
 
@@ -199,7 +272,23 @@ class TavilyProvider:
                                url=r.get('url') or '', snippet=_clip(r.get('content') or '', 400),
                                content=_clip(content), published=r.get('published_date') or '',
                                provider='tavily'))
-        return SearchResult(query=query, provider='tavily', sources=_renumber(srcs))
+        media = []
+        for item in (data.get('images') or []):
+            if isinstance(item, str):
+                url, desc = item.strip(), ''
+            elif isinstance(item, dict):
+                url = (item.get('url') or '').strip()
+                desc = item.get('description') or ''
+            else:
+                continue
+            if not _is_usable_image_url(url):
+                continue
+            media.append(MediaCandidate(
+                id='', url=url, description=_clip(desc, 220), title='',
+                source='tavily', domain=_url_domain(url),
+            ))
+        return SearchResult(query=query, provider='tavily', sources=_renumber(srcs),
+                            media=_renumber_media(media, 6))
 
     def search(self, query, k=6):
         if not self.key:
@@ -208,6 +297,7 @@ class TavilyProvider:
             data = _http_json(self.ENDPOINT, data={
                 'query': query, 'search_depth': 'advanced', 'max_results': k,
                 'include_answer': False, 'include_raw_content': False,
+                'include_images': True, 'include_image_descriptions': True,
             }, headers={'Authorization': 'Bearer ' + self.key})
         except urllib.error.HTTPError as e:
             raise ProviderError('Tavily HTTP {}'.format(e.code))
@@ -227,16 +317,34 @@ class WikipediaProvider:
         order = [h['pageid'] for h in (search_data.get('query', {}).get('search') or [])][:k]
         pages = (extract_data.get('query', {}) or {}).get('pages', {}) or {}
         srcs = []
+        media = []
         for pid in order:
             p = pages.get(str(pid)) or {}
             text = p.get('extract') or ''
+            title = p.get('title', '')
+            thumb = p.get('thumbnail') or {}
+            orig = p.get('original') or {}
+            img_url = (thumb.get('source') or orig.get('source') or '').strip()
+            if _is_usable_image_url(img_url):
+                desc = '{}: {}'.format(title, _clip(text, 180)) if text else title
+                media.append(MediaCandidate(
+                    id='',
+                    url=img_url,
+                    description=desc.strip(': '),
+                    title=title,
+                    source='wikipedia',
+                    domain=_url_domain(img_url) or 'upload.wikimedia.org',
+                    width=int(thumb.get('width') or orig.get('width') or 0),
+                    height=int(thumb.get('height') or orig.get('height') or 0),
+                ))
             if not text:
                 continue
-            srcs.append(Source(id='', title=p.get('title', ''),
+            srcs.append(Source(id='', title=title,
                                url=p.get('fullurl') or 'https://en.wikipedia.org/?curid={}'.format(pid),
                                snippet=_clip(text, 400), content=_clip(text),
                                provider='wikipedia'))
-        return SearchResult(query=query, provider='wikipedia', sources=_renumber(srcs))
+        return SearchResult(query=query, provider='wikipedia', sources=_renumber(srcs),
+                            media=_renumber_media(media, 5))
 
     def search(self, query, k=5):
         try:
@@ -247,12 +355,48 @@ class WikipediaProvider:
             if not ids:
                 return SearchResult(query=query, provider='wikipedia', sources=[])
             x = _http_json(self.API + '?' + urllib.parse.urlencode({
-                'action': 'query', 'prop': 'extracts|info', 'inprop': 'url',
+                'action': 'query', 'prop': 'extracts|info|pageimages', 'inprop': 'url',
+                'piprop': 'thumbnail|original', 'pithumbsize': 640,
                 'explaintext': 1, 'exintro': 1, 'exlimit': 'max', 'pageids': '|'.join(ids),
                 'format': 'json', 'formatversion': 1}))
         except Exception as e:
             raise ProviderError('Wikipedia: {}'.format(e))
         return self.parse(query, s, x, k)
+
+    def lookup_media(self, query, k=3):
+        """Lightweight parallel-safe Wikipedia image lookup; returns [] on any failure."""
+        try:
+            s = _http_json(self.API + '?' + urllib.parse.urlencode({
+                'action': 'query', 'list': 'search', 'srsearch': query, 'srlimit': k,
+                'format': 'json', 'formatversion': 1}), timeout=4)
+            ids = [str(h['pageid']) for h in s.get('query', {}).get('search', [])][:k]
+            if not ids:
+                return []
+            x = _http_json(self.API + '?' + urllib.parse.urlencode({
+                'action': 'query', 'prop': 'pageimages|extracts',
+                'piprop': 'thumbnail', 'pithumbsize': 640,
+                'exintro': 1, 'explaintext': 1, 'exsentences': 2, 'exlimit': 'max',
+                'pageids': '|'.join(ids), 'format': 'json', 'formatversion': 1}), timeout=4)
+            pages = (x.get('query', {}) or {}).get('pages', {}) or {}
+            media = []
+            for pid in ids:
+                p = pages.get(pid) or {}
+                thumb = p.get('thumbnail') or {}
+                img_url = (thumb.get('source') or '').strip()
+                if not _is_usable_image_url(img_url):
+                    continue
+                title = p.get('title', '')
+                ext = _clip(p.get('extract') or '', 180)
+                media.append(MediaCandidate(
+                    id='', url=img_url,
+                    description=('{}: {}'.format(title, ext) if ext else title).strip(': '),
+                    title=title, source='wikipedia',
+                    domain=_url_domain(img_url) or 'upload.wikimedia.org',
+                    width=int(thumb.get('width') or 0), height=int(thumb.get('height') or 0),
+                ))
+            return _renumber_media(media, k)
+        except Exception:
+            return []
 
 
 # ------------------------------------------------------------------- chain --
@@ -275,13 +419,30 @@ class ProviderChain:
             if r:
                 return r
         if self.tavily.available:
+            wiki_lookup = getattr(self.wikipedia, 'lookup_media', None)
+            wiki_future = None
+            pool = None
+            if callable(wiki_lookup):
+                pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                wiki_future = pool.submit(wiki_lookup, query, 3)
             try:
                 r = self.tavily.search(query, k)
                 if r.sources:
+                    wiki_media = []
+                    if wiki_future is not None:
+                        try:
+                            wiki_media = wiki_future.result(timeout=4) or []
+                        except Exception:
+                            wiki_media = []
+                    if wiki_media:
+                        r.media = _renumber_media(list(wiki_media) + list(r.media), limit=8)
                     return r
                 notes.append('Tavily returned nothing')
             except ProviderError as e:
                 notes.append(str(e))
+            finally:
+                if pool is not None:
+                    pool.shutdown(wait=False)
         else:
             notes.append('no Tavily key: using Wikipedia')
         r = self.wikipedia.search(query, min(k, 5))

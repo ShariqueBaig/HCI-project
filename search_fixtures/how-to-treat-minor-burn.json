@@ -170,6 +170,72 @@
     ],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "how_to",
+    "diagram": {
+      "title": "Minor Burn First-Aid Flow",
+      "kind": "flow",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Cool with running water",
+          "detail": "Run cool water for at least 5 minutes; never use ice or butter.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Keep blisters intact",
+          "detail": "Leave blisters unbroken to prevent infection and aid healing.",
+          "source_ids": [
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Cover loosely",
+          "detail": "Protect with sterile gauze or a clean non-stick cloth.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3",
+            "s4"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Monitor & soothe",
+          "detail": "Use aloe vera or OTC pain relievers; seek care if larger than palm.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "protect"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "dress"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "heal"
+        }
+      ]
+    }
   }
 }

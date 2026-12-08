@@ -152,6 +152,75 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "comparison",
+    "diagram": {
+      "title": "Heating System Fit by Climate",
+      "kind": "cause_effect",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Mild winters",
+          "detail": "Heat pumps exceed 300% efficiency and also provide cooling.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Very cold winters",
+          "detail": "Gas furnaces deliver high-temperature heat regardless of outdoor cold.",
+          "source_ids": [
+            "s1",
+            "s2"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Energy & safety",
+          "detail": "Heat pumps use electricity with low safety risk; gas burns fuel.",
+          "source_ids": [
+            "s1",
+            "s3"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "vs"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "trade-off"
+        }
+      ]
+    },
+    "metrics": {
+      "title": "Heating Efficiency (from sources)",
+      "unit": "%",
+      "items": [
+        {
+          "label": "Heat pump (mild climate)",
+          "value": 300.0,
+          "display": "300%+",
+          "source_ids": [
+            "s2"
+          ]
+        },
+        {
+          "label": "Gas furnace (AFUE)",
+          "value": 98.0,
+          "display": "80–98%",
+          "source_ids": [
+            "s2"
+          ]
+        }
+      ]
+    }
   }
 }

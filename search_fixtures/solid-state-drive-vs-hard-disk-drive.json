@@ -132,6 +132,49 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "comparison",
+    "diagram": {
+      "title": "SSD vs HDD Architecture",
+      "kind": "cause_effect",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "SSD: NAND flash memory",
+          "detail": "No moving parts -> lower latency, faster access, shock resistant.",
+          "source_ids": [
+            "s1"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "HDD: spinning platters",
+          "detail": "Magnetic read/write heads -> lower cost per GB, higher capacity.",
+          "source_ids": [
+            "s4"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Hybrid drives",
+          "detail": "Use SSD as a cache alongside HDD capacity.",
+          "source_ids": [
+            "s3"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "vs"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "combine"
+        }
+      ]
+    }
   }
 }

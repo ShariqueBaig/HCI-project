@@ -16,7 +16,7 @@ in the state input -- the core comparison of the study.
 import json
 import time
 
-from backend.search.validator import normalise_layout, validate_spec
+from backend.search.validator import VISUAL_WIDGETS, normalise_layout, validate_spec, visual_priority
 
 WIDGET_CATALOG = {
     'AnswerCard': '{"text": condensed answer (<= word budget, only facts from the claims), "claim_ids": [...]}',
@@ -34,6 +34,9 @@ WIDGET_CATALOG = {
     'QueryTrail': '{} (filled by the system with recent searches)',
     'BreathingNudge': '{} (a small calm-down prompt)',
     'ReadAloud': '{} (a read-aloud button for the answer)',
+    'EntityCard': '{} (filled by the system from stage_a.entity; include when stage_a.entity is present)',
+    'VisualDiagram': '{} (filled by the system from stage_a.diagram; include when stage_a.diagram is present)',
+    'MetricVisual': '{} (filled by the system from stage_a.metrics; include when stage_a.metrics is present)',
 }
 
 SYSTEM = (
@@ -41,7 +44,10 @@ SYSTEM = (
     "The facts were already extracted (stage_a); you may only SELECT, ORDER and CONDENSE them. "
     "Never add facts, numbers, names or advice that are not in stage_a. Refer to facts by claim_id. "
     "Obey the policy exactly: use only allowed_widgets, include every required widget, respect "
-    "answer_word_budget, max_key_facts and max_primary_options, and match the tone. "
+    "answer_word_budget, max_key_facts, max_primary_options, and visual_budget, and match the tone. "
+    "When stage_a includes entity, diagram, or metrics, include the corresponding visual widget(s) "
+    "(EntityCard, VisualDiagram, MetricVisual) up to policy.visual_budget. "
+    "If user_layout_preferences is present, follow its topology, preferred_widgets, compact_sources, and custom_note while staying strictly within policy bounds and stage_a facts. "
     "Return ONLY JSON: {\"topology\": \"stack\"|\"split\"|\"stepper\", \"components\": "
     "[{\"type\": widget, \"region\": \"main\"|\"side\", \"props\": {...}}], "
     "\"custom_widget\": null or {\"title\": str, \"html\": self-contained HTML+inline JS, no external "
@@ -52,21 +58,34 @@ SYSTEM = (
 
 
 def _compact_stage_a(stage_a):
-    return {
+    out = {
         'tldr': stage_a.get('tldr', ''),
+        'intent': stage_a.get('intent', 'general'),
         'claims': [{'id': c['id'], 'text': c['text'], 'importance': c['importance']}
                    for c in stage_a.get('claims', [])],
         'steps': list(enumerate(stage_a.get('steps', []))),
         'key_entities': stage_a.get('key_entities', []),
         'comparison_axes': stage_a.get('comparison_axes', []),
     }
+    if stage_a.get('entity'):
+        e = stage_a['entity']
+        out['entity'] = {'name': e.get('name'), 'kind': e.get('kind'),
+                         'has_image': bool(e.get('image_url')), 'n_facts': len(e.get('facts') or [])}
+    if stage_a.get('diagram'):
+        d = stage_a['diagram']
+        out['diagram'] = {'title': d.get('title'), 'kind': d.get('kind'),
+                          'n_nodes': len(d.get('nodes') or [])}
+    if stage_a.get('metrics'):
+        m = stage_a['metrics']
+        out['metrics'] = {'title': m.get('title'), 'n_items': len(m.get('items') or [])}
+    return out
 
 
 def build_messages(query, stage_a, sources, policy, state_summary=None, history=None):
     pol = {k: policy[k] for k in ('name', 'answer_word_budget', 'reading_level', 'max_primary_options',
-                                   'max_key_facts', 'required_widgets', 'allowed_widgets', 'density',
-                                   'tone', 'show_facets', 'show_sources_inline', 'proactive',
-                                   'allow_custom_widget', 'topology')}
+                                   'max_key_facts', 'visual_budget', 'required_widgets', 'allowed_widgets',
+                                   'density', 'tone', 'show_facets', 'show_sources_inline', 'proactive',
+                                   'allow_custom_widget', 'topology') if k in policy}
     payload = {
         'query': query,
         'policy': pol,
@@ -78,6 +97,12 @@ def build_messages(query, stage_a, sources, policy, state_summary=None, history=
     # then the user's state. History is one line per earlier search.
     if history:
         payload['earlier_searches'] = list(history)[-10:]
+    if policy.get('user_preference'):
+        pref = policy['user_preference']
+        pref_view = {k: pref[k] for k in ('label', 'preferred_widgets', 'hidden_widgets', 'compact_sources', 'custom_note')
+                     if pref.get(k) not in (None, '', [])}
+        if pref_view:
+            payload['user_layout_preferences'] = pref_view
     if state_summary:
         payload['user_state'] = state_summary       # omitted for the prompt-only condition
     return [{'role': 'system', 'content': SYSTEM},
@@ -100,6 +125,33 @@ def _first_sentence(text):
     return text
 
 
+def _pick_visual_widgets(stage_a, policy):
+    """Return ordered list of available, allowed visual widgets up to policy.visual_budget."""
+    budget = int(policy.get('visual_budget', 2))
+    if budget <= 0:
+        return []
+    allowed = set(policy.get('allowed_widgets', []))
+    pref_w = set((policy.get('user_preference') or {}).get('preferred_widgets') or [])
+    has_diag = bool(isinstance(stage_a.get('diagram'), dict)
+                    and len(stage_a['diagram'].get('nodes') or []) >= 2)
+    if not has_diag and 'VisualDiagram' in pref_w:
+        has_diag = len(stage_a.get('steps') or []) >= 2 or len(stage_a.get('claims') or []) >= 2
+    avail = {
+        'EntityCard': bool(isinstance(stage_a.get('entity'), dict) and stage_a['entity'].get('name')
+                           and (stage_a['entity'].get('image_url') or stage_a['entity'].get('facts'))),
+        'VisualDiagram': has_diag,
+        'MetricVisual': bool(isinstance(stage_a.get('metrics'), dict)
+                             and (stage_a['metrics'].get('items') or [])),
+    }
+    picked = []
+    for w in visual_priority(stage_a.get('intent')):
+        if w in allowed and avail.get(w):
+            picked.append(w)
+            if len(picked) >= budget:
+                break
+    return picked
+
+
 def template_spec(stage_a, policy, sources, trail=None):
     """Deterministic layout for a policy, in raw (pre-validation) spec form."""
     name = policy['name']
@@ -119,21 +171,82 @@ def template_spec(stage_a, policy, sources, trail=None):
             add('GuidedSteps', {'title': title,
                                 'steps': [{'claim_ids': [i]} for i in _by_importance(stage_a, n, 2)]})
 
+    visuals = _pick_visual_widgets(stage_a, policy)
+    if policy.get('user_preference'):
+        allowed = set(policy.get('allowed_widgets') or [])
+        pref = policy['user_preference']
+        preferred = set(pref.get('preferred_widgets') or [])
+        topology = policy.get('topology', 'stack')
+        compact_src = policy.get('compact_sources')
+        if compact_src is None:
+            compact_src = (topology == 'split' or policy.get('density') == 'sparse')
+        if 'QueryTrail' in allowed and trail:
+            add('QueryTrail')
+        if 'EntityCard' in visuals and topology != 'split':
+            add('EntityCard')
+        ans_text = _first_sentence(tldr) if policy.get('answer_word_budget', 120) <= 60 else tldr
+        add('AnswerCard', {'text': ans_text})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
+        if 'ReadAloud' in (policy.get('required_widgets') or []) and 'ReadAloud' in allowed:
+            add('ReadAloud')
+        if 'GuidedSteps' in allowed and (steps or 'GuidedSteps' in preferred or topology == 'stepper'):
+            step_cap = 3 if policy.get('density') == 'sparse' else 8
+            step_widget(step_cap, 'Start here' if steps else 'Key points')
+        if 'KeyFactsList' in allowed and (not steps or 'KeyFactsList' in preferred or topology != 'stepper'):
+            add('KeyFactsList', {'title': 'Key facts',
+                                 'claim_ids': _by_importance(stage_a, policy.get('max_key_facts', 6))})
+        facets = (axes + ents)[:8]
+        if policy.get('show_facets') and 'FacetChips' in allowed and facets:
+            add('FacetChips', {'facets': facets}, region='side' if topology == 'split' else 'main')
+        if (policy.get('proactive') or {}).get('clarifiers') and 'ClarifierChips' in allowed and len(axes) >= 2:
+            add('ClarifierChips', {'question': 'What matters most to you?', 'options': axes[:4]})
+        if (policy.get('proactive') or {}).get('breathing_nudge') and 'BreathingNudge' in allowed:
+            add('BreathingNudge')
+        if 'FollowUpChips' in preferred and 'FollowUpChips' in allowed and (ents or axes):
+            q_base = ents[0] if ents else ''
+            fqs = ['{} {}'.format(q_base, a).strip() for a in (axes + ents[1:])[:3] if a]
+            if fqs:
+                add('FollowUpChips', {'queries': fqs}, region='side' if topology == 'split' else 'main')
+        if 'EntityCard' in visuals and topology == 'split':
+            add('EntityCard', region='side')
+        src_cap = 3 if policy.get('density') == 'sparse' else len(src)
+        add('SourceList', {'source_ids': src[:src_cap], 'compact': bool(compact_src)},
+            region='side' if topology == 'split' else 'main')
+        return {'topology': topology, 'components': C,
+                'rationale': 'Customized {} layout.'.format(pref.get('label') or policy['label'].lower())}
+
     if name == 'overwhelmed':
+        if 'EntityCard' in visuals:
+            add('EntityCard')
         add('AnswerCard', {'text': _first_sentence(tldr)})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         step_widget(3, 'Start here' if steps else 'What matters most')
         add('BreathingNudge')
         add('SourceList', {'source_ids': src[:3], 'compact': True})
         topology = 'stepper'
     elif name == 'fatigued':
+        if 'EntityCard' in visuals:
+            add('EntityCard')
         add('AnswerCard', {'text': tldr})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         add('ReadAloud')
         add('KeyFactsList', {'title': 'In short', 'claim_ids': _by_importance(stage_a, 4, 2)})
         add('SourceList', {'source_ids': src, 'compact': True})
         topology = 'stack'
     elif name == 'disoriented':
         add('QueryTrail')
+        if 'EntityCard' in visuals:
+            add('EntityCard')
         add('AnswerCard', {'text': tldr})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         if steps:
             step_widget(5, 'Step by step')
         else:
@@ -144,23 +257,38 @@ def template_spec(stage_a, policy, sources, trail=None):
         topology = 'stack'
     elif name == 'energized':
         add('AnswerCard', {'text': tldr})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         facets = (axes + ents)[:8]
         if facets:
             add('FacetChips', {'facets': facets})
         if steps:
             step_widget(8, 'Steps')
         add('KeyFactsList', {'title': 'Explore the facts', 'claim_ids': _by_importance(stage_a, 10)})
+        if 'EntityCard' in visuals:
+            add('EntityCard', region='side')
         add('SourceList', {'source_ids': src}, region='side')
         topology = 'split'
     elif name == 'focused':
         add('AnswerCard', {'text': tldr})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         if steps:
             step_widget(8, 'Steps')
         add('KeyFactsList', {'title': 'Key facts', 'claim_ids': _by_importance(stage_a, 10)})
+        if 'EntityCard' in visuals:
+            add('EntityCard', region='side')
         add('SourceList', {'source_ids': src, 'compact': True}, region='side')
         topology = 'split'
     else:   # neutral / prompt-only
+        if 'EntityCard' in visuals:
+            add('EntityCard')
         add('AnswerCard', {'text': tldr})
+        for vw in visuals:
+            if vw != 'EntityCard':
+                add(vw)
         if steps:
             step_widget(8, 'Steps')
         add('KeyFactsList', {'title': 'Key facts', 'claim_ids': _by_importance(stage_a, policy['max_key_facts'])})
@@ -206,6 +334,45 @@ def _merge_required(spec, report, stage_a, policy, sources, query, trail):
     return dict(spec, components=comps, topology=topology)
 
 
+def _ensure_visuals(spec, report, stage_a, policy, sources, query, trail):
+    """If Stage A confirmed a visual (entity w/ image, diagram, or metrics) and
+    the LLM layout omitted all visuals, insert the top-priority allowed one."""
+    comps = list(spec['components'])
+    if any(c['type'] in VISUAL_WIDGETS for c in comps):
+        return spec
+    candidates = _pick_visual_widgets(stage_a, policy)
+    if not candidates:
+        return spec
+    ent = stage_a.get('entity')
+    has_strong_visual = (
+        (isinstance(ent, dict) and bool(ent.get('image_url')))
+        or bool(stage_a.get('diagram'))
+        or bool(stage_a.get('metrics'))
+    )
+    if not has_strong_visual:
+        return spec
+    tpl, _ = validate_spec(template_spec(stage_a, policy, sources, trail), stage_a, policy, sources, query, trail)
+    for w in candidates:
+        c = next((x for x in tpl['components'] if x['type'] == w), None)
+        if not c:
+            continue
+        if w == 'EntityCard':
+            if policy.get('topology') == 'split':
+                pos = next((i for i, x in enumerate(comps) if x['type'] == 'SourceList'), len(comps))
+            else:
+                pos = 1 if comps and comps[0]['type'] == 'QueryTrail' else 0
+        else:
+            ans_idx = next((i for i, x in enumerate(comps) if x['type'] == 'AnswerCard'), -1)
+            pos = ans_idx + 1 if ans_idx >= 0 else 0
+        comps.insert(pos, dict(c))
+        report['fixes'].append('added {} from Stage A visual'.format(w))
+        break
+    for i, c in enumerate(comps, 1):
+        c['id'] = 'w{}'.format(i)
+    topology = normalise_layout(comps, policy)
+    return dict(spec, components=comps, topology=topology)
+
+
 class Composer:
     def __init__(self, llm=None):
         self.llm = llm
@@ -241,6 +408,7 @@ class Composer:
             spec, report = validate_spec(template_spec(stage_a, policy, sources, trail),
                                          stage_a, policy, sources, query, trail)
         spec = _merge_required(spec, report, stage_a, policy, sources, query, trail)
+        spec = _ensure_visuals(spec, report, stage_a, policy, sources, query, trail)
         meta['ms'] = round((time.perf_counter() - t0) * 1000)
         return dict(spec, **meta, report=report)
 

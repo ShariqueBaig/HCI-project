@@ -142,6 +142,69 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "process",
+    "diagram": {
+      "title": "GPS Trilateration Flow",
+      "kind": "flow",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Satellites broadcast signals",
+          "detail": "Signals include the satellite position and exact timestamp.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s5"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Compute signal distance",
+          "detail": "Multiply signal travel time by the speed of light.",
+          "source_ids": [
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Intersect distance spheres",
+          "detail": "Each distance forms a sphere; intersecting spheres pinpoint location.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4",
+            "s5"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "4th satellite corrects clock",
+          "detail": "Eliminates receiver clock bias to refine 3D position.",
+          "source_ids": [
+            "s2",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "timing"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "radius"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "refines"
+        }
+      ]
+    }
   }
 }

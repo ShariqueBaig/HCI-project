@@ -1,7 +1,8 @@
-import { Check, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Check, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { isLightTheme, MODE_ORDER, VIEW_MODES } from '../modes';
-import type { StateSnapshot, ThemeId, ViewPolicyName } from '../types';
+import { PALETTE_SWATCH } from '../palettes';
+import type { LayoutPreference, PaletteId, StateSnapshot, ThemeId, ViewPolicyName } from '../types';
 
 /**
  * Presentation-mode selector replacing v1's clinical StatePill.
@@ -15,20 +16,26 @@ export function ViewModeMenu({
   autoAdapt,
   blinded = false,
   isControl = false,
+  isYoked = false,
   theme = 'dark',
+  layoutPreferences = {},
   onSelectPolicy,
   onToggleAutoAdapt,
   onExitControl,
+  onResetLayoutPreference,
 }: {
   snap: StateSnapshot | null;
   currentPolicy: ViewPolicyName;
   autoAdapt: boolean;
   blinded?: boolean;
   isControl?: boolean;
+  isYoked?: boolean;
   theme?: ThemeId;
+  layoutPreferences?: Record<string, LayoutPreference>;
   onSelectPolicy: (policy: ViewPolicyName) => void;
   onToggleAutoAdapt: (next: boolean) => void;
   onExitControl?: () => void;
+  onResetLayoutPreference?: (state?: ViewPolicyName) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -183,6 +190,75 @@ export function ViewModeMenu({
               );
             })}
           </ul>
+
+          {!isControl && !isYoked && onResetLayoutPreference && (() => {
+            const savedEntries = Object.entries(layoutPreferences).filter(([, p]) =>
+              Boolean(
+                p &&
+                  (p.confirmed ||
+                    p.topology ||
+                    p.density ||
+                    p.palette ||
+                    p.custom_note ||
+                    p.preset_id),
+              ),
+            );
+            if (!savedEntries.length) return null;
+            return (
+              <div className="mt-3 border-t pt-2.5" style={{ borderColor: 'var(--aura-border)' }}>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-subtle)' }}>
+                    Saved custom layouts
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onResetLayoutPreference(undefined)}
+                    className="text-[11px] hover:underline"
+                    style={{ color: 'var(--aura-muted)' }}
+                  >
+                    Reset all
+                  </button>
+                </div>
+                <ul className="space-y-1">
+                  {savedEntries.map(([st, pref]) => {
+                    const pal = (pref.palette ?? 'default') as PaletteId;
+                    const modeTitle = VIEW_MODES[st as ViewPolicyName]?.name ?? st;
+                    return (
+                      <li
+                        key={st}
+                        className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-xs"
+                        style={{ background: 'var(--aura-surface-elev)' }}
+                      >
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ background: PALETTE_SWATCH[pal] }}
+                            aria-hidden
+                          />
+                          <span className="truncate font-medium">{modeTitle}</span>
+                          {pref.label && (
+                            <span className="truncate text-[11px]" style={{ color: 'var(--aura-muted)' }}>
+                              · {pref.label}
+                            </span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onResetLayoutPreference(st as ViewPolicyName)}
+                          aria-label={`Reset ${modeTitle} layout`}
+                          title={`Reset ${modeTitle} to default`}
+                          className="shrink-0 rounded p-1 hover:opacity-80"
+                          style={{ color: 'var(--aura-muted)' }}
+                        >
+                          <RotateCcw size={12} aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })()}
 
           {snap && snap.fused.evidence.length > 0 && (
             <p className="mt-3 border-t pt-2.5 text-xs" style={{ borderColor: 'var(--aura-border)', color: 'var(--aura-subtle)' }}>

@@ -152,6 +152,69 @@
     "steps": [],
     "used_llm": true,
     "model": "openai/gpt-4.1-nano",
-    "note": ""
+    "note": "",
+    "intent": "process",
+    "diagram": {
+      "title": "Blood Sugar Regulation Cycle",
+      "kind": "cycle",
+      "nodes": [
+        {
+          "id": "n1",
+          "label": "Blood glucose rises",
+          "detail": "Pancreatic beta cells release insulin after eating.",
+          "source_ids": [
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "id": "n2",
+          "label": "Insulin binds receptors",
+          "detail": "Translocates glucose transporters to cell membranes.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s4"
+          ]
+        },
+        {
+          "id": "n3",
+          "label": "Cells absorb & store",
+          "detail": "Converts glucose to glycogen in liver/muscles and reduces new glucose.",
+          "source_ids": [
+            "s1",
+            "s2",
+            "s3"
+          ]
+        },
+        {
+          "id": "n4",
+          "label": "Glucose stabilizes",
+          "detail": "Works with glucagon to keep blood glucose in a narrow range.",
+          "source_ids": [
+            "s2",
+            "s3",
+            "s4"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "n1",
+          "to": "n2",
+          "label": "triggers"
+        },
+        {
+          "from": "n2",
+          "to": "n3",
+          "label": "enables"
+        },
+        {
+          "from": "n3",
+          "to": "n4",
+          "label": "lowers"
+        }
+      ]
+    }
   }
 }
