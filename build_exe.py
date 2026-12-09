@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Build the single-file AuraUI.exe, including Aura Search.
+"""Build the single-file AuraUI.exe, including Aura Search and the camera stack.
 
-    python build_exe.py            # -> dist/AuraUI.exe
+    python build_exe.py            # -> dist/AuraUI.exe  (+ dist/build_info.json)
 
-This is the *developer / quick-test* build script.  It produces a single
-self-contained exe you can double-click to launch Aura UI.  Config files
-(settings.json, secrets.json, lab_salt.txt …) are read from beside the exe
-at runtime, so drop whatever you need next to it.
+Study 1 needs face telemetry on every station, so the camera stack
+(opencv + onnxruntime + numpy) and the ONNX models themselves are bundled:
+the six or seven lab PCs never download anything and never need Python.
 
-If invoked with system Python while `.venv` exists, it automatically
-re-launches itself with `.venv` Python so all dependencies (fastapi,
-uvicorn, pycaw, pyinstaller) are guaranteed to be bundled.
+Config files (settings.json, secrets.json, firebase_config.json, lab_salt.txt)
+are read from beside the exe at runtime; tools/stamp_exe.py copies them into
+each participant package. Stamping is optional: one master exe per station plus
+the participant code entered in Study works too.
 
-For producing ready-to-run per-participant distribution packages, use:
-    python tools/stamp_exe.py --help
+If invoked with system Python while `.venv` exists, it re-launches itself with
+`.venv` Python so all dependencies are guaranteed to be bundled.
 """
+import hashlib
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = _HERE if os.path.isfile(os.path.join(_HERE, 'run.py')) else os.path.dirname(_HERE)
@@ -27,10 +30,15 @@ SEP = ';' if os.name == 'nt' else ':'
 SEARCH_UI_DIR = os.path.join(ROOT, 'search_ui')
 SEARCH_UI_DIST = os.path.join(SEARCH_UI_DIR, 'dist', 'index.html')
 FIXTURES_DIR = os.path.join(ROOT, 'search_fixtures')
+MODELS_DIR = os.path.join(ROOT, 'data', 'models')
+BUILD_INFO = os.path.join(ROOT, 'dist', 'build_info.json')
+
+# The camera stack is a hard requirement for Study 1 (face telemetry).
+VISION_MODULES = ['cv2', 'onnxruntime', 'numpy']
+BASE_MODULES = ['PyInstaller', 'fastapi', 'uvicorn', 'pynput', 'pystray', 'PIL', 'spotipy']
 
 
 def _reexec_into_venv():
-    """If .venv exists and we are not running inside it, switch to .venv Python."""
     venv_py = os.path.join(ROOT, '.venv', 'Scripts' if os.name == 'nt' else 'bin',
                            'python.exe' if os.name == 'nt' else 'python')
     if not os.path.isfile(venv_py):
@@ -43,8 +51,7 @@ def _reexec_into_venv():
 
 
 def _check_python_deps():
-    """Ensure required build & runtime packages exist in the active interpreter."""
-    required = ['PyInstaller', 'fastapi', 'uvicorn', 'pynput', 'pystray', 'PIL', 'spotipy']
+    required = list(BASE_MODULES) + list(VISION_MODULES)
     if os.name == 'nt':
         required.append('pycaw')
     missing = [m for m in required if importlib.util.find_spec(m) is None]
@@ -52,7 +59,7 @@ def _check_python_deps():
         print('[warn] Missing Python packages in {}: {}'.format(sys.executable, ', '.join(missing)))
         req_file = os.path.join(ROOT, 'requirements.txt')
         if os.path.isfile(req_file):
-            print('[env] Installing requirements.txt ...')
+            print('[env] Installing requirements.txt (includes the camera stack) ...')
             subprocess.run([sys.executable, '-m', 'pip', 'install', '-r', req_file], cwd=ROOT, check=True)
         still = [m for m in required if importlib.util.find_spec(m) is None]
         if still:
@@ -73,7 +80,6 @@ def _newest_mtime(folder):
 
 
 def ensure_search_ui():
-    """Build search_ui if its dist/ is missing or older than src/."""
     src_dir = os.path.join(SEARCH_UI_DIR, 'src')
     needs_build = not os.path.isfile(SEARCH_UI_DIST)
     if not needs_build and os.path.isdir(src_dir):
@@ -107,16 +113,53 @@ def ensure_search_ui():
     return True
 
 
+def bundled_models():
+    """The .onnx files that will ship inside the exe."""
+    if not os.path.isdir(MODELS_DIR):
+        return []
+    return sorted(os.path.join(MODELS_DIR, n) for n in os.listdir(MODELS_DIR)
+                  if n.endswith('.onnx') and os.path.getsize(os.path.join(MODELS_DIR, n)) > 100_000)
+
+
+def ensure_vision_models():
+    """Fetch/verify the ONNX models before packaging; the exe must ship them."""
+    models = bundled_models()
+    if models:
+        print('[ok] bundling {} ONNX model(s) from data/models'.format(len(models)))
+        return True
+    print('[build] no ONNX models in data/models — fetching them now (one-off) ...')
+    rc = subprocess.run([sys.executable, '-m', 'backend.vision.model_manager', 'prefetch'],
+                        cwd=ROOT).returncode
+    models = bundled_models()
+    if rc != 0 or not models:
+        print('[FAIL] Camera models are missing and could not be fetched. Study 1 face '
+              'telemetry needs them; connect this build machine to the internet once, '
+              'then rebuild.')
+        return False
+    print('[ok] fetched {} ONNX model(s)'.format(len(models)))
+    return True
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def main():
     _reexec_into_venv()
 
     print('=' * 60)
-    print('  Aura UI — Standalone EXE Build (dev / test)')
+    print('  Aura UI — Standalone EXE Build (Study 1)')
     print('=' * 60)
     print('  python : {}'.format(sys.executable))
 
     _check_python_deps()
     has_search_ui = ensure_search_ui()
+    if not ensure_vision_models():
+        return 2
 
     cmd = [
         sys.executable, '-m', 'PyInstaller', '--noconfirm', '--onefile', '--noconsole',
@@ -130,6 +173,17 @@ def main():
     if os.path.isdir(FIXTURES_DIR):
         cmd += ['--add-data', 'search_fixtures' + SEP + 'search_fixtures']
 
+    if os.path.isdir(MODELS_DIR):
+        cmd += ['--add-data', 'data/models' + SEP + os.path.join('data', 'models')]
+
+    # Runtime data files read from backend/ by path (not importable modules).
+    runtime_assets = ['backend/fitted_stress_model.json']
+    for asset in runtime_assets:
+        if os.path.isfile(os.path.join(ROOT, asset)):
+            cmd += ['--add-data', asset + SEP + os.path.dirname(asset)]
+        else:
+            print('[warn] {} missing — Fitted stress mode will fall back to the formula'.format(asset))
+
     cmd += [
         # FastAPI / Starlette / Uvicorn for Aura Search local server
         '--hidden-import', 'fastapi',
@@ -138,21 +192,48 @@ def main():
         '--collect-submodules', 'uvicorn',
         '--hidden-import', 'backend.search.server',
         '--hidden-import', 'backend.search.window',
+        '--hidden-import', 'backend.study_design',
         # exact Windows system volume for the no-Spotify audio fallback (lab stations)
         '--hidden-import', 'pycaw', '--hidden-import', 'comtypes',
-        # optional, heavy: camera support stays out of the exe
-        '--exclude-module', 'cv2',
-        '--exclude-module', 'onnxruntime',
-        '--exclude-module', 'backend.vision.vision_engine',
-        '--exclude-module', 'backend.vision.model_manager',
-        '--exclude-module', 'backend.vision.affective_engine',
+        # camera affect sensor: bundled, not optional
+        '--collect-all', 'onnxruntime',
+        '--collect-all', 'cv2',
+        '--collect-all', 'numpy',
+        '--collect-submodules', 'backend.vision',
+        '--hidden-import', 'backend.vision.model_manager',
+        '--hidden-import', 'backend.vision.sensor',
+        '--hidden-import', 'backend.vision.vision_engine',
+        '--hidden-import', 'backend.vision.affective_engine',
         '--exclude-module', 'matplotlib',
-        'run.py',
     ]
+    if importlib.util.find_spec('pywebview') is not None:
+        # One uniform window on every station (Edge app mode / browser as fallback).
+        cmd += ['--hidden-import', 'pywebview', '--collect-all', 'pywebview']
+        print('[ok] pywebview will be bundled for a uniform window')
+    else:
+        print('[warn] pywebview not installed — stations fall back to Edge app mode')
+    cmd += ['run.py']
+
     print('\n[build] ' + ' '.join(cmd))
     subprocess.run(cmd, cwd=ROOT, check=True)
     exe = os.path.join(ROOT, 'dist', 'AuraUI.exe' if os.name == 'nt' else 'AuraUI')
-    print('\n[ok] built {} ({:.1f} MB)'.format(exe, os.path.getsize(exe) / 1e6))
+    digest = sha256(exe)
+    info = {
+        'built_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+        'size_mb': round(os.path.getsize(exe) / 1e6, 1),
+        'sha256': digest,
+        'models': [os.path.basename(m) for m in bundled_models()],
+        'vision_bundled': True,
+        'search_ui': bool(has_search_ui),
+    }
+    os.makedirs(os.path.dirname(BUILD_INFO), exist_ok=True)
+    with open(BUILD_INFO, 'w', encoding='utf-8') as f:
+        json.dump(info, f, indent=2)
+
+    print('\n[ok] built {} ({:.1f} MB)'.format(exe, info['size_mb']))
+    print('     sha256 {}'.format(digest[:16]))
+    print('     models {}'.format(', '.join(info['models']) or 'none'))
+    print('     Next: python tools/stamp_exe.py --range P01-P36 --with-secrets')
     return 0
 
 

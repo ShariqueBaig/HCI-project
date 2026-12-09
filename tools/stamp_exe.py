@@ -1,30 +1,30 @@
 #!/usr/bin/env python3
-"""Stamp pre-registered, ready-to-run AuraUI distribution packages.
+"""Stamp ready-to-run AuraUI distribution packages for Study 1 (N = 36).
 
-Run with NO arguments for interactive mode (with code hints & prompts),
-or pass CLI flags directly for scripted/one-shot use:
+The app is now within-subjects: condition (C1/C2/C3) and time pressure belong
+to each *block*, not to an installed exe. Stamping therefore just prepares a
+folder per participant code; ``backend/study_design.py`` decides the schedule
+when the facilitator starts a block in the Study tab.
 
-    python tools/stamp_exe.py                                   # interactive mode
-    python tools/stamp_exe.py --range P01-P12 --counterbalance  # scripted
-    python tools/stamp_exe.py --participants P01 P02 --condition control
-    python tools/stamp_exe.py --range P01-P12 --update          # after rebuilding exe
+    python tools/stamp_exe.py                                  # interactive
+    python tools/stamp_exe.py --range P01-P36 --with-secrets    # one package each
+    python tools/stamp_exe.py --range P01-P12 --update          # refresh exe only
 
-Produces one self-contained folder per participant under dist/:
+Produces, per participant:
 
-    dist/
-    ├── AuraUI.exe                    (master build — kept as template)
-    ├── AuraUI_P01/
-    │   ├── AuraUI.exe                (copy of master)
-    │   ├── aura_defaults.json
-    │   ├── lab_salt.txt
-    │   ├── settings.json             (pre-filled: code=P01, condition, defaults)
-    │   └── data/
-    │       └── consent.json          (consent pre-granted)
-    ├── AuraUI_P02/
-    │   └── ...
-    ├── QUICK_START.md
-    ├── TROUBLESHOOTING.md
-    └── requirements_check.bat
+    dist/AuraUI_P01/
+        AuraUI.exe                 (copy of the master build)
+        aura_defaults.json
+        lab_salt.txt               (shared lab salt -> joinable pseudonyms)
+        secrets.json               (only with --with-secrets)
+        firebase_config.json       (only with --with-secrets)
+        settings.json              (pre-filled participant_code)
+        data/
+            consent.json           (consent pre-granted at the current version)
+
+Stamping per code is optional: one master exe per station works too, because the
+participant code is entered in the Study tab. ``--legacy-condition`` keeps the
+old Study 0 behaviour of baking one condition into settings.json.
 """
 import argparse
 import hashlib
@@ -38,12 +38,19 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Run from tools/, so the project root must be importable for backend.* modules.
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 DIST = os.path.join(ROOT, 'dist')
 MASTER_EXE = os.path.join(DIST, 'AuraUI.exe')
 DEFAULTS_JSON = os.path.join(ROOT, 'aura_defaults.json')
 SALT_FILE = os.path.join(ROOT, 'lab_salt.txt')
+SECRETS_JSON = os.path.join(ROOT, 'secrets.json')
+FIREBASE_JSON = os.path.join(ROOT, 'firebase_config.json')
+BUILD_INFO = os.path.join(DIST, 'build_info.json')
 
-# Same defaults as run.py — kept in sync so stamped settings match the app.
+# Same defaults as run.py. study_condition is deliberately absent: the block
+# protocol sets it for every block from the pre-registered schedule.
 APP_DEFAULTS = {
     'cov_weight':   0.65,
     'error_weight': 0.35,
@@ -63,7 +70,6 @@ APP_DEFAULTS = {
     'baseline_err': 0.0,
     'is_calibrated': 0,
     'participant_code': '',
-    'study_condition': 'intervention',
 }
 
 
@@ -73,10 +79,9 @@ def bad(msg):  print('  [FAIL] ' + msg)
 
 
 def parse_range(spec):
-    """Parse 'P01-P12' into ['P01', 'P02', ..., 'P12']."""
     m = re.match(r'^([A-Za-z]*)(\d+)\s*-\s*([A-Za-z]*)(\d+)$', spec.strip())
     if not m:
-        raise ValueError('invalid range: {} (expected e.g. P01-P12)'.format(spec))
+        raise ValueError('invalid range: {} (expected e.g. P01-P36)'.format(spec))
     prefix = m.group(1) or m.group(3)
     start, end = int(m.group(2)), int(m.group(4))
     width = max(len(m.group(2)), len(m.group(4)))
@@ -86,35 +91,26 @@ def parse_range(spec):
 
 
 def parse_participant_input(raw):
-    """Parse either 'P01-P12' or 'P01 P02, P03' into a list of codes."""
-    raw = raw.strip()
+    raw = (raw or '').strip()
     if not raw:
         return []
     if re.match(r'^[A-Za-z]*\d+\s*-\s*[A-Za-z]*\d+$', raw):
         return parse_range(raw)
-    parts = [p.strip().upper() for p in re.split(r'[\s,;]+', raw) if p.strip()]
-    return parts
+    return [p.strip().upper() for p in re.split(r'[\s,;]+', raw) if p.strip()]
 
 
 def existing_participant_folders():
-    """Return sorted list of existing participant codes found in dist/AuraUI_*."""
     if not os.path.isdir(DIST):
         return []
-    found = []
-    for name in sorted(os.listdir(DIST)):
-        full = os.path.join(DIST, name)
-        if os.path.isdir(full) and name.startswith('AuraUI_'):
-            found.append(name[len('AuraUI_'):])
-    return found
+    return [n[len('AuraUI_'):] for n in sorted(os.listdir(DIST))
+            if os.path.isdir(os.path.join(DIST, n)) and n.startswith('AuraUI_')]
 
 
 def pseudonym(code, salt):
-    """Salted SHA-256 pseudonym — same algorithm as backend/research.py."""
     return hashlib.sha256((salt + code.strip().upper()).encode()).hexdigest()[:16]
 
 
 def ensure_salt(salt_path):
-    """Read or create a lab salt."""
     if os.path.isfile(salt_path):
         with open(salt_path, encoding='utf-8') as f:
             salt = f.read().strip()
@@ -128,30 +124,61 @@ def ensure_salt(salt_path):
     return salt
 
 
-def stamp_participant(code, condition, salt, master_exe, defaults_json, update=False):
-    """Create or update one participant folder."""
+def consent_version():
+    try:
+        from backend import research
+        return research.CONSENT_VERSION
+    except Exception:
+        return '5.0'
+
+
+def plan_for(code):
+    """The pre-registered plan for a code, or None when it is not a Study 1 code."""
+    try:
+        from backend import study_design
+    except Exception as exc:  # pragma: no cover - packaging environment problem
+        print('  [FAIL] cannot import backend.study_design: {}'.format(exc))
+        raise SystemExit(1)
+    try:
+        return study_design.plan_for(code)
+    except ValueError:
+        return None
+
+
+def schedule_line(plan):
+    blocks = '  '.join('{}{}/{}'.format(b['block_id'], b['condition'][:3], b['pressure'][:4])
+                       for b in plan['blocks'])
+    return '{} · {} · Form {} | {}'.format(plan['code'], plan['order_row'], plan['form'], blocks)
+
+
+def build_stamp():
+    try:
+        with open(BUILD_INFO, encoding='utf-8') as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def stamp_participant(code, condition, salt, master_exe, defaults_json, update=False,
+                      with_secrets=False):
     folder_name = 'AuraUI_{}'.format(code.upper())
     folder = os.path.join(DIST, folder_name)
     data_dir = os.path.join(folder, 'data')
     is_update = os.path.isdir(folder)
-
     os.makedirs(data_dir, exist_ok=True)
 
-    # --- copy / update the exe ---
     dest_exe = os.path.join(folder, 'AuraUI.exe')
     if not is_update or update or not os.path.isfile(dest_exe):
         shutil.copy2(master_exe, dest_exe)
 
-    # --- aura_defaults.json ---
     if defaults_json and os.path.isfile(defaults_json):
         shutil.copy2(defaults_json, os.path.join(folder, 'aura_defaults.json'))
 
-    # --- lab_salt.txt ---
-    salt_dest = os.path.join(folder, 'lab_salt.txt')
-    with open(salt_dest, 'w', encoding='utf-8') as f:
+    with open(os.path.join(folder, 'lab_salt.txt'), 'w', encoding='utf-8') as f:
+        f.write(salt)
+    with open(os.path.join(data_dir, '.salt'), 'w', encoding='utf-8') as f:
         f.write(salt)
 
-    # --- settings.json ---
     settings_path = os.path.join(folder, 'settings.json')
     settings = dict(APP_DEFAULTS)
     if is_update and os.path.isfile(settings_path):
@@ -160,66 +187,135 @@ def stamp_participant(code, condition, salt, master_exe, defaults_json, update=F
                 existing = json.load(f)
             for key in ('baseline_cov', 'baseline_err', 'is_calibrated',
                         'cov_weight', 'error_weight', 'smoothing',
-                        'sensitivity', 'decay_speed'):
-                if key in existing and existing[key] != APP_DEFAULTS.get(key):
+                        'sensitivity', 'decay_speed',
+                        'camera_calibrated', 'camera_baseline_valence',
+                        'camera_baseline_arousal', 'camera_baseline_attention'):
+                if key in existing:
                     settings[key] = existing[key]
         except Exception:
             pass
     settings['participant_code'] = code.upper()
-    settings['study_condition'] = condition
+    if condition:
+        settings['study_condition'] = condition
     with open(settings_path, 'w', encoding='utf-8') as f:
         json.dump(settings, f, indent=2)
 
-    # --- consent.json (pre-grant) ---
     consent_path = os.path.join(data_dir, 'consent.json')
-    if not os.path.isfile(consent_path) or not update:
-        pseudo = pseudonym(code, salt)
-        consent = {
-            'granted': True,
-            'granted_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
-            'pseudonym': pseudo,
-            'version': '3.0',
-            'store_queries': True,
-            'note': 'pre-registered by stamp_exe.py',
-        }
+    if not os.path.isfile(consent_path) or update:
         with open(consent_path, 'w', encoding='utf-8') as f:
-            json.dump(consent, f, indent=2)
+            json.dump({
+                'granted': True,
+                'granted_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'),
+                'pseudonym': pseudonym(code, salt),
+                'version': consent_version(),
+                'store_queries': True,
+                'note': 'pre-registered by stamp_exe.py',
+            }, f, indent=2)
 
-    # --- .salt (the data-dir salt used by research.py at runtime) ---
-    data_salt_path = os.path.join(data_dir, '.salt')
-    with open(data_salt_path, 'w', encoding='utf-8') as f:
-        f.write(salt)
+    if with_secrets:
+        for src, name in ((SECRETS_JSON, 'secrets.json'), (FIREBASE_JSON, 'firebase_config.json')):
+            if os.path.isfile(src):
+                shutil.copy2(src, os.path.join(folder, name))
+            else:
+                warn('{} missing at the project root - {} not copied'.format(name, name))
 
-    action = 'updated' if is_update else 'created'
-    pseudo = pseudonym(code, salt)
-    return folder_name, action, pseudo
+    return folder_name, ('updated' if is_update else 'created'), pseudonym(code, salt)
 
 
-def run_stamp(codes, condition_mode, salt_path, master_exe, update=False):
-    """Execute stamping for a list of codes and print summary."""
+def write_docs():
+    quick = """# Aura UI — Study 1 station quick start
+
+1. Copy this whole folder to the station (USB is fine). One folder per station is
+   enough: open AuraUI.exe, then in the **Study** tab type the participant code
+   (P01…P36) the participant was allocated.
+2. First run only: give consent in the Setup wizard (pre-granted in stamped
+   packages), run the 30-second typing calibration, then **Camera check →
+   Start camera check → Finish** (skippable, but face telemetry needs it).
+3. In **Study**, the plan table shows the pre-registered R1–R6 schedule for that
+   code: the next block is unlocked, later blocks are locked.
+4. Click **Start B1** (or the highlighted block) — this applies condition, time
+   pressure, task, isolate-search, the pinned model and yoked sync, and starts
+   recording, all in one step.
+5. Click **Start task**, let the participant search and answer, then **End block
+   & continue**. SUS is asked automatically at B2, B4 and B6.
+6. Show the participant the **report card** (what Aura sensed vs what they
+   reported) and let them answer *Did Aura read you right?*.
+7. Wrong session or withdrawal? **Study → Sessions → Delete**, type DELETE.
+
+Do not open Lab Console during a blinded block. Everything else is automatic.
+"""
+    trouble = """# Aura UI — station troubleshooting
+
+**Camera says unavailable / "no face"** — the exe bundles the camera stack and
+the ONNX models. Check Windows camera privacy settings, close other apps using
+the camera, and re-run **Camera check**. `python tools/lab_setup.py check`
+prints model paths and camera readiness.
+
+**Block button says "Start B… first"** — the schedule is enforced on purpose:
+blocks must run in order. Use the highlighted block in Study.
+
+**"No C2 trace found to replay"** — C3 yoked blocks replay a real C2 session. Run
+one C2 block on this station (or copy a station's data folder that has one)
+before an R3/R6 participant needs C3 first.
+
+**"Consent on file belongs to a different participant code"** — re-run Setup and
+give consent for this code, or start the correct code's package.
+
+**SUS required** — blocks B2, B4 and B6 close an interface arm; submit the SUS
+questionnaire before ending the block.
+
+**Session missing from exports** — end the block with **End block & continue**
+(the wrap-up ratings finalize it). Incomplete sessions are excluded by default.
+
+**Nothing syncs to the database** — run `python tools/lab_setup.py sync-status`
+or `python -m backend.firebase_sync --check`; without firebase_config.json each
+station keeps data locally only.
+"""
+    os.makedirs(DIST, exist_ok=True)
+    with open(os.path.join(DIST, 'QUICK_START.md'), 'w', encoding='utf-8') as f:
+        f.write(quick)
+    with open(os.path.join(DIST, 'TROUBLESHOOTING.md'), 'w', encoding='utf-8') as f:
+        f.write(trouble)
+    check_bat_src = os.path.join(ROOT, 'tools', 'requirements_check.bat')
+    check_bat_dst = os.path.join(DIST, 'requirements_check.bat')
+    if os.path.isfile(check_bat_src):
+        shutil.copy2(check_bat_src, check_bat_dst)
+
+
+def run_stamp(codes, condition_mode, salt_path, master_exe, update=False, with_secrets=False):
     if not os.path.isfile(master_exe):
         bad('master exe not found: {}'.format(master_exe))
         print('     Build it first:  python build_exe.py')
         return 1
 
-    master_mb = os.path.getsize(master_exe) / 1e6
     print()
-    print('=' * 60)
-    print('  Aura UI — Stamp Distribution Packages')
-    print('=' * 60)
-    print('  master exe  : {} ({:.1f} MB)'.format(master_exe, master_mb))
-    print('  participants: {} ({})'.format(len(codes), ', '.join(codes)))
-    print('  mode        : {}'.format('update' if update else 'create'))
+    print('=' * 66)
+    print('  Aura UI — Stamp Study 1 distribution packages')
+    print('=' * 66)
+    print('  master exe   : {} ({:.1f} MB)'.format(master_exe, os.path.getsize(master_exe) / 1e6))
+    print('  participants : {} ({})'.format(len(codes), ', '.join(codes)))
+    print('  mode         : {}'.format('update' if update else 'create'))
+    print('  secrets      : {}'.format('copied into each package' if with_secrets else 'not copied'))
+
+    info = build_stamp()
+    if info:
+        print('  build stamp  : {} · {} model(s) · sha256 {}…'.format(
+            info.get('built_at'), len(info.get('models') or []), (info.get('sha256') or '')[:12]))
+        if not info.get('vision_bundled'):
+            warn('this exe was built WITHOUT the camera stack — rebuild with build_exe.py')
 
     salt = ensure_salt(salt_path)
-    print('  salt        : {} ({}...)'.format(salt_path, salt[:12]))
+    print('  salt         : {} ({}…)'.format(salt_path, salt[:12]))
 
     if condition_mode == 'counterbalance':
-        conditions = ['intervention' if (i % 2 == 0) else 'control' for i in range(len(codes))]
-        print('  conditions  : counterbalanced (odd=intervention, even=control)')
-    else:
+        conditions = ['intervention' if i % 2 == 0 else 'control' for i in range(len(codes))]
+        print('  condition    : LEGACY counterbalanced (Study 0 only)')
+    elif condition_mode:
         conditions = [condition_mode] * len(codes)
-        print('  condition   : {}'.format(condition_mode))
+        print('  condition    : LEGACY fixed {} (Study 0 only)'.format(condition_mode))
+    else:
+        conditions = [None] * len(codes)
+        print('  condition    : per block, from backend/study_design.py')
 
     defaults = DEFAULTS_JSON if os.path.isfile(DEFAULTS_JSON) else None
     if not defaults:
@@ -228,112 +324,103 @@ def run_stamp(codes, condition_mode, salt_path, master_exe, update=False):
     print()
     results = []
     for code, cond in zip(codes, conditions):
+        plan = plan_for(code)
+        if plan is None and not condition_mode:
+            warn('{:<4s} is not a Study 1 code (P01–P36) — skipped'.format(code))
+            continue
         folder_name, action, pseudo = stamp_participant(
-            code, cond, salt, master_exe, defaults, update=update)
-        ok('{:16s}  {:8s}  condition={:14s}  pseudo={}'.format(
-            folder_name, action, cond, pseudo))
-        results.append((folder_name, action, cond))
+            code, cond, salt, master_exe, defaults, update=update, with_secrets=with_secrets)
+        ok('{:14s} {:8s} pseudo={}'.format(folder_name, action, pseudo))
+        if plan:
+            print('        ' + schedule_line(plan))
+        results.append((folder_name, action))
 
-    check_bat_src = os.path.join(ROOT, 'tools', 'requirements_check.bat')
-    check_bat_dst = os.path.join(DIST, 'requirements_check.bat')
-    if os.path.isfile(check_bat_src) and not os.path.isfile(check_bat_dst):
-        shutil.copy2(check_bat_src, check_bat_dst)
+    if update:
+        for name, _action in results:
+            packaged = os.path.join(DIST, name, 'AuraUI.exe')
+            if os.path.isfile(packaged) and os.path.getmtime(packaged) < os.path.getmtime(master_exe):
+                warn('{} carries an older exe than the master build'.format(name))
 
-    created = sum(1 for _, a, _ in results if a == 'created')
-    updated = sum(1 for _, a, _ in results if a == 'updated')
+    write_docs()
     print()
-    print('  {} folder(s) created, {} updated (~{:.0f} MB each)'.format(
-        created, updated, master_mb + 0.1))
-    print()
-    print('  Next steps:')
-    print('    1. Copy each dist\\AuraUI_Pxx\\ folder to its lab station (or USB)')
-    print('    2. On the station, double-click AuraUI.exe')
-    print('    3. Participant just presses "Record session" to start')
+    print('  {} folder(s) created/updated.'.format(len(results)))
+    print('  Next: copy one folder (or just the master exe) per station, then open')
+    print('        the Study tab and enter the participant code.')
     return 0
 
 
 def show_status():
-    """Print current dist/ packages and their settings."""
     print()
     print('  Current dist/ status:')
     if os.path.isfile(MASTER_EXE):
-        mb = os.path.getsize(MASTER_EXE) / 1e6
-        print('    Master EXE : {} ({:.1f} MB)'.format(MASTER_EXE, mb))
+        print('    Master EXE : {} ({:.1f} MB)'.format(MASTER_EXE, os.path.getsize(MASTER_EXE) / 1e6))
     else:
         print('    Master EXE : NOT BUILT (run: python build_exe.py)')
-
-    if os.path.isfile(SALT_FILE):
-        with open(SALT_FILE, encoding='utf-8') as f:
-            s = f.read().strip()
-        print('    Lab salt   : {} ({}...)'.format(SALT_FILE, s[:12]))
-    else:
-        print('    Lab salt   : NOT SET (will auto-generate on first stamp)')
+    info = build_stamp()
+    if info:
+        print('    Build      : {} · models: {}'.format(
+            info.get('built_at'), ', '.join(info.get('models') or []) or 'none'))
+    print('    Secrets    : {} / {}'.format(
+        'secrets.json OK' if os.path.isfile(SECRETS_JSON) else 'secrets.json MISSING',
+        'firebase OK' if os.path.isfile(FIREBASE_JSON) else 'firebase MISSING'))
+    print('    Lab salt   : {}'.format('set' if os.path.isfile(SALT_FILE) else 'not set yet'))
 
     existing = existing_participant_folders()
     if not existing:
         print('    Packages   : (none yet)')
-    else:
-        print('    Packages   : {} folder(s)'.format(len(existing)))
-        for code in existing:
-            sp = os.path.join(DIST, 'AuraUI_' + code, 'settings.json')
-            cond = '?'
-            cal = ''
-            if os.path.isfile(sp):
-                try:
-                    with open(sp, encoding='utf-8') as f:
-                        d = json.load(f)
-                    cond = d.get('study_condition', '?')
-                    cal = ' | calibrated' if d.get('is_calibrated') else ''
-                except Exception:
-                    pass
-            print('      - AuraUI_{:<8s} condition={}{}'.format(code, cond, cal))
+        return
+    print('    Packages   : {} folder(s)'.format(len(existing)))
+    for code in existing:
+        sp = os.path.join(DIST, 'AuraUI_' + code, 'settings.json')
+        cond, cal = 'plan', ''
+        if os.path.isfile(sp):
+            try:
+                with open(sp, encoding='utf-8') as f:
+                    d = json.load(f)
+                cond = d.get('study_condition', 'plan')
+                cal = ' | typing cal' if d.get('is_calibrated') else ''
+                cal += ' | camera cal' if d.get('camera_calibrated') else ''
+            except Exception:
+                pass
+        print('      - AuraUI_{:<6s} condition={}{}'.format(code, cond, cal))
 
 
 def print_banner_and_hints():
-    """Print top header, current status, and CLI code hints."""
     print()
     print('=' * 66)
-    print('  AURA UI — Distribution Package Builder & Stamper')
+    print('  AURA UI — Study 1 package builder (N = 36)')
     print('=' * 66)
-    print('  CODE HINTS (for scripted / command-line use):')
-    print('    Rebuild standalone exe:')
-    print('      python build_exe.py')
-    print('    Stamp range with alternating A/B conditions:')
-    print('      python tools/stamp_exe.py --range P01-P12 --counterbalance')
-    print('    Stamp specific participants as control:')
-    print('      python tools/stamp_exe.py --participants P01 P02 --condition control')
-    print('    Update existing folders after a code change (keeps logs/cal):')
-    print('      python tools/stamp_exe.py --range P01-P12 --update')
+    print('  CODE HINTS:')
+    print('    Rebuild master exe        :  python build_exe.py')
+    print('    Stamp all 36 packages     :  python tools/stamp_exe.py --range P01-P36 --with-secrets')
+    print('    Refresh exe in packages   :  python tools/stamp_exe.py --range P01-P36 --update')
+    print('    Legacy Study 0 condition  :  --legacy-condition control')
     print('=' * 66)
     show_status()
 
 
 def interactive_mode():
-    """Interactive prompt loop when launched without CLI arguments."""
     print_banner_and_hints()
 
     while True:
         print()
         print('  What would you like to do?')
-        print('    [1] Create / stamp participant folders  (e.g. AuraUI_P01 ...)')
-        print('    [2] Update existing folders with latest AuraUI.exe')
-        print('    [3] Rebuild master AuraUI.exe first  (runs build_exe.py)')
+        print('    [1] Create / stamp participant folders (P01…P36)')
+        print('    [2] Update existing folders with the latest AuraUI.exe')
+        print('    [3] Rebuild master AuraUI.exe (runs build_exe.py)')
         print('    [4] Refresh / show current dist/ status')
         print('    [q] Quit')
         choice = input('\n  Enter choice [1/2/3/4/q]: ').strip().lower()
 
         if choice in ('q', 'quit', 'exit'):
             break
-
         if choice == '4':
             show_status()
             continue
-
         if choice == '3':
             print('\n  Running build_exe.py ...')
             subprocess.run([sys.executable, os.path.join(ROOT, 'build_exe.py')], cwd=ROOT)
             continue
-
         if choice not in ('1', '2'):
             print('  Invalid choice. Enter 1, 2, 3, 4, or q.')
             continue
@@ -349,12 +436,11 @@ def interactive_mode():
             else:
                 continue
 
-        # Participants input
         existing = existing_participant_folders()
         if is_update and existing:
-            hint = 'Press Enter for all existing ({}) or enter range/codes'.format(', '.join(existing))
+            hint = 'Enter for all existing ({}) or a range'.format(', '.join(existing))
         else:
-            hint = 'e.g. P01-P12  or  P01 P02 P03'
+            hint = 'e.g. P01-P36  or  P01 P02 P03'
         raw_codes = input('\n  Participants ({}): '.format(hint)).strip()
         if not raw_codes and is_update and existing:
             codes = existing
@@ -364,39 +450,36 @@ def interactive_mode():
             except ValueError as e:
                 bad(str(e))
                 continue
-
         if not codes:
             bad('No participant codes entered.')
             continue
 
-        # Condition mode
-        print('\n  Study condition:')
-        print('    [1] Counterbalanced  (odd = intervention, even = control)')
-        print('    [2] All intervention (Mode B — Aura Active)')
-        print('    [3] All control      (Mode A — Baseline)')
-        c_choice = input('  Choose condition [1/2/3, default=1]: ').strip() or '1'
-        cond_map = {'1': 'counterbalance', '2': 'intervention', '3': 'control'}
-        if c_choice not in cond_map:
-            bad('Invalid condition choice.')
-            continue
-        cond_mode = cond_map[c_choice]
+        legacy = input('\n  Bake a fixed condition (Study 0 only)? [y/N]: ').strip().lower()
+        cond_mode = None
+        if legacy in ('y', 'yes'):
+            print('    [1] Counterbalanced   [2] All intervention   [3] All control')
+            c_choice = input('  Choose [1/2/3, default=1]: ').strip() or '1'
+            cond_mode = {'1': 'counterbalance', '2': 'intervention', '3': 'control'}.get(c_choice)
+            if cond_mode is None:
+                bad('Invalid condition choice.')
+                continue
 
-        # Salt path
+        copy_secrets = input('\n  Copy secrets.json + firebase_config.json into packages? [Y/n]: ').strip().lower()
+        with_secrets = copy_secrets in ('', 'y', 'yes')
+
         salt_in = input('\n  Lab salt path [Enter for default: {}]: '.format(SALT_FILE)).strip()
         salt_path = salt_in or SALT_FILE
 
-        # Confirm
         print('\n  Ready to {} {} package(s): {}'.format(
             'update' if is_update else 'create', len(codes), ', '.join(codes)))
-        confirm = input('  Proceed? [Y/n]: ').strip().lower()
-        if confirm not in ('', 'y', 'yes'):
+        if input('  Proceed? [Y/n]: ').strip().lower() not in ('', 'y', 'yes'):
             print('  Cancelled.')
             continue
 
-        run_stamp(codes, cond_mode, salt_path, MASTER_EXE, update=is_update)
+        run_stamp(codes, cond_mode, salt_path, MASTER_EXE, update=is_update,
+                  with_secrets=with_secrets)
 
-        again = input('\n  Do something else? [y/N]: ').strip().lower()
-        if again not in ('y', 'yes'):
+        if input('\n  Do something else? [y/N]: ').strip().lower() not in ('y', 'yes'):
             break
 
     return 0
@@ -408,29 +491,30 @@ def main():
 
     ap = argparse.ArgumentParser(
         prog='stamp_exe.py',
-        description='Stamp pre-registered AuraUI distribution packages for each participant.\n'
-                    'Run with no arguments for interactive mode.',
-        epilog='Example:\n'
-               '  python tools/stamp_exe.py --range P01-P12 --counterbalance\n'
-               '  python tools/stamp_exe.py --participants P01 P02 P03 --condition control\n'
-               '  python tools/stamp_exe.py --range P01-P12 --update   # after rebuilding exe',
+        description='Stamp AuraUI packages for Study 1. Condition is set per block '
+                    'from the pre-registered schedule, so packages only carry the code.',
+        epilog='Examples:\n'
+               '  python tools/stamp_exe.py --range P01-P36 --with-secrets\n'
+               '  python tools/stamp_exe.py --range P01-P12 --update\n'
+               '  python tools/stamp_exe.py --range P01-P12 --legacy-condition control',
         formatter_class=argparse.RawDescriptionHelpFormatter)
     group = ap.add_mutually_exclusive_group(required=True)
     group.add_argument('--participants', nargs='+', metavar='CODE',
-                       help='explicit list of participant codes (e.g. P01 P02 P03)')
-    group.add_argument('--range', metavar='P01-P12', dest='code_range',
-                       help='range shorthand (e.g. P01-P12)')
-    ap.add_argument('--condition', choices=['intervention', 'control'], default='intervention',
-                    help='study condition for all participants (default: intervention)')
+                       help='explicit participant codes (e.g. P01 P02 P03)')
+    group.add_argument('--range', metavar='P01-P36', dest='code_range',
+                       help='range shorthand (e.g. P01-P36)')
+    ap.add_argument('--with-secrets', action='store_true',
+                    help='copy secrets.json and firebase_config.json so the pinned model '
+                         'and the shared database work with no per-PC setup')
+    ap.add_argument('--legacy-condition', choices=['intervention', 'control'],
+                    help='Study 0 only: bake one fixed condition into settings.json')
     ap.add_argument('--counterbalance', action='store_true',
-                    help='alternate conditions: odd=intervention, even=control')
+                    help='Study 0 only: alternate conditions by list order')
     ap.add_argument('--salt', metavar='PATH',
-                    help='path to shared lab_salt.txt (default: project root)')
+                    help='shared lab_salt.txt (default: project root)')
     ap.add_argument('--update', action='store_true',
-                    help='update existing folders: refresh exe and settings defaults, '
-                         'preserve calibration and session data')
-    ap.add_argument('--exe', metavar='PATH',
-                    help='path to master AuraUI.exe (default: dist/AuraUI.exe)')
+                    help='refresh exe in existing folders, keeping calibration and data')
+    ap.add_argument('--exe', metavar='PATH', help='path to master AuraUI.exe')
 
     args = ap.parse_args()
 
@@ -439,11 +523,9 @@ def main():
         bad('no participant codes')
         return 1
 
-    cond_mode = 'counterbalance' if args.counterbalance else args.condition
-    salt_path = args.salt or SALT_FILE
-    master = args.exe or MASTER_EXE
-
-    return run_stamp(codes, cond_mode, salt_path, master, update=args.update)
+    cond_mode = 'counterbalance' if args.counterbalance else args.legacy_condition
+    return run_stamp(codes, cond_mode, args.salt or SALT_FILE, args.exe or MASTER_EXE,
+                     update=args.update, with_secrets=args.with_secrets)
 
 
 if __name__ == '__main__':

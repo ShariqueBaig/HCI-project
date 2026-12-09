@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTypingDynamics } from '../../hooks/useTypingDynamics';
 
 function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -123,9 +124,24 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
     Object.fromEntries([...TASK_ITEMS, ...TLX_ITEMS].map((i) => [i.id, null])));
   const [completed, setCompleted] = useState(true);
   const [text, setText] = useState('');
+  const [baseline, setBaseline] = useState('');
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const typedRef = useRef(0);
+  const [keys, setKeys] = useState(0);
+  const [corrections, setCorrections] = useState(0);
+  useTypingDynamics(textRef, true, 'answer', () => ({
+    typed: typedRef.current,
+    final: text.length,
+  }));
   const missingQuestions = [...TASK_ITEMS, ...TLX_ITEMS].filter((i) => a[i.id] === null).length;
   const needsAnswer = completed && text.trim().length < 5;
   const disabled = missingQuestions > 0 || needsAnswer || busy;
+  const baselineS = Number(baseline);
+  const answerPayload = () => ({
+    ...(a as Record<string, number>),
+    completed,
+    ...(Number.isFinite(baselineS) && baselineS > 0 ? { baseline_time_s: baselineS } : {}),
+  });
   return (
     <Modal title="About that task" onClose={onCancel}>
       <p className="mb-4 text-sm" style={{ color: 'var(--aura-muted)' }}>{task}</p>
@@ -143,16 +159,48 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
           Your answer to the task {completed ? '(required for accuracy scoring)' : '(optional)'}
         </span>
         <textarea
+          ref={textRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+            if (e.key.length === 1) {
+              typedRef.current += 1;
+              setKeys((k) => k + 1);
+            } else if (e.key === 'Backspace' || e.key === 'Delete') {
+              setCorrections((c) => c + 1);
+            }
+          }}
           maxLength={500}
           rows={3}
           placeholder="Write a concise 1–3 sentence answer from what you found…"
           className="w-full rounded-lg border bg-transparent p-2.5 text-sm"
           style={{ borderColor: needsAnswer ? 'var(--aura-mild)' : 'var(--aura-border-interactive)' }}
         />
+        <span className="flex flex-wrap items-center justify-between gap-2 text-xs" style={{ color: 'var(--aura-muted)' }}>
+          <span>Stored with this session under your pseudonym. Do not include personal information.</span>
+          {keys > 0 && (
+            <span className="tabular-nums" aria-live="off">
+              {keys} keys · {corrections} corrections
+              {keys >= 20 ? ` · ${((100 * corrections) / keys).toFixed(1)}%` : ''}
+            </span>
+          )}
+        </span>
+      </label>
+      <label className="mb-5 block text-sm">
+        <span className="mb-1 block font-medium">Time without Aura (seconds, optional)</span>
+        <input
+          type="number"
+          min={0}
+          max={3600}
+          value={baseline}
+          onChange={(e) => setBaseline(e.target.value)}
+          placeholder="Facilitator stopwatch from the plain-browser run"
+          className="w-full rounded-lg border bg-transparent p-2.5 text-sm"
+          style={{ borderColor: 'var(--aura-border-interactive)' }}
+        />
         <span className="text-xs" style={{ color: 'var(--aura-muted)' }}>
-          Stored with this session under your pseudonym. Do not include personal information.
+          Used to compute efficiency for this task. Leave blank if it was not timed.
         </span>
       </label>
       {TASK_ITEMS.map((i) => (
@@ -197,7 +245,7 @@ export function TaskSurvey({ task, onSubmit, onCancel, busy }: {
         <button
           type="button"
           disabled={disabled}
-          onClick={() => onSubmit({ ...(a as Record<string, number>), completed }, text)}
+          onClick={() => onSubmit(answerPayload(), text)}
           className="aura-target flex-1 rounded-lg text-sm font-medium disabled:opacity-50"
           style={{ background: 'var(--aura-calm)', color: 'var(--aura-bg)' }}
         >

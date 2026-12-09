@@ -1299,6 +1299,69 @@ footer {{ padding:24px 8vw 48px; color:var(--mut); font-size:12px; border-top:1p
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
+def efficiency_table(export_dir):
+    """Condition x pressure time / efficiency / typing-error table.
+
+    Reads the Study 1 export (tasks.csv written by backend/research.py) so a
+    block's task time, ISO efficiency, time saved against the no-app baseline
+    and answer-box typing error rate can be compared across arms and pressure.
+    Writes ``time_efficiency.csv`` into the same folder.
+    """
+    import csv as _csv
+    path = os.path.join(export_dir, 'tasks.csv')
+    if not os.path.isfile(path):
+        raise SystemExit('no tasks.csv in {} - export the study data first'.format(export_dir))
+
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+
+    buckets = {}
+    with open(path, encoding='utf-8', newline='') as fh:
+        for r in _csv.DictReader(fh):
+            if r.get('event') != 'metrics':
+                continue
+            key = (r.get('condition') or '?', r.get('pressure') or '?')
+            b = buckets.setdefault(key, {'n': 0, 'dur': [], 'eff': [], 'saved': [],
+                                         'terr': [], 'cpm': []})
+            b['n'] += 1
+            for src, dst in (('duration_s', 'dur'), ('efficiency', 'eff'),
+                             ('time_saved_pct', 'saved'), ('typing_error_rate', 'terr'),
+                             ('chars_per_min', 'cpm')):
+                x = num(r.get(src))
+                if x is not None:
+                    b[dst].append(x)
+
+    def mean(values):
+        return round(sum(values) / len(values), 2) if values else None
+
+    out_rows = []
+    print('\nCondition x pressure (tasks with post-task metrics)')
+    print('  {:<12s} {:<9s} {:>3s} {:>8s} {:>10s} {:>9s} {:>10s} {:>10s}'.format(
+        'condition', 'pressure', 'n', 'time_s', 'efficiency', 'saved_%', 'typing_err%', 'chars/min'))
+    for (cond, pressure), b in sorted(buckets.items()):
+        terr = mean([100.0 * x for x in b['terr']])
+        row = {'condition': cond, 'pressure': pressure, 'n': b['n'],
+               'mean_time_s': mean(b['dur']), 'mean_efficiency': mean(b['eff']),
+               'mean_time_saved_pct': mean(b['saved']),
+               'mean_typing_error_pct': terr, 'mean_chars_per_min': mean(b['cpm'])}
+        out_rows.append(row)
+        print('  {:<12s} {:<9s} {:>3d} {:>8s} {:>10s} {:>9s} {:>10s} {:>10s}'.format(
+            cond, pressure, b['n'], row['mean_time_s'], row['mean_efficiency'],
+            row['mean_time_saved_pct'], row['mean_typing_error_pct'], row['mean_chars_per_min']))
+
+    dest = os.path.join(export_dir, 'time_efficiency.csv')
+    if out_rows:
+        with open(dest, 'w', encoding='utf-8', newline='') as fh:
+            w = _csv.DictWriter(fh, fieldnames=list(out_rows[0].keys()))
+            w.writeheader()
+            w.writerows(out_rows)
+        print('\n  wrote', dest)
+    return out_rows
+
+
 def main():
     _style()
     os.makedirs(FIG, exist_ok=True)
@@ -1477,4 +1540,8 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys as _sys
+    if len(_sys.argv) > 2 and _sys.argv[1] == '--efficiency':
+        efficiency_table(_sys.argv[2])
+    else:
+        main()

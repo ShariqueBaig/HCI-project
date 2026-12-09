@@ -303,7 +303,10 @@ class MockTrialTests(unittest.TestCase):
             accept = next(e for e in events if e['kind'] == 'accept')
             self.assertEqual((accept['target'], accept['from']), ('overwhelmed', 'focused'))
             task_rows = read_csv(out['tasks_csv'])
-            self.assertEqual([r['event'] for r in task_rows], ['start', 'end'] * 3)
+            self.assertEqual([r['event'] for r in task_rows if r['event'] != 'metrics'],
+                             ['start', 'end'] * 3)
+            # one post-task outcome row per task (efficiency, typing error rate)
+            self.assertEqual(len([r for r in task_rows if r['event'] == 'metrics']), 3)
             surveys = read_csv(out['surveys_csv'])
             self.assertEqual([r['kind'] for r in surveys], ['task'] * 3 + ['sus'])
             self.assertEqual(surveys[-1]['sus'], '75.0')

@@ -45,7 +45,7 @@ import time
 
 APP_NAME         = 'Aura UI'
 PROTOCOL_VERSION = '2.0'
-CONSENT_VERSION  = '4.0'   # v3: journal note + reflection; v4: Aura Search queries + surveys
+CONSENT_VERSION  = '5.0'   # v3: journal; v4: Aura Search queries + surveys; v5: face numerics
 
 # The only telemetry fields that may be stored. Anything not listed here is
 # dropped before it can reach disk -- this is the data-minimisation contract.
@@ -55,18 +55,35 @@ ALLOWED_FEATURES = frozenset({
     'mouse_distance', 'mouse_clicks',
 })
 
+# Camera telemetry is numeric only: no frames, no embeddings, no face template.
+ALLOWED_CAMERA = frozenset({
+    'face', 'face_count', 'valence', 'arousal', 'attention', 'cognitive_load',
+    'confidence', 'detector_confidence', 'volatility', 'head_pitch', 'latency_ms',
+})
+
+# Answer-box typing windows (timing + counts only, never characters).
+ALLOWED_TYPING = frozenset({
+    'keys', 'backspaces', 'deletes', 'error_rate', 'chars_typed', 'chars_final',
+    'chars_per_min', 'corrections_per_100_chars', 'keys_per_second',
+})
+
 CONSENT_TEXT = (
     'I agree to take part in this study of the Aura UI stress monitor. '
     'I understand that: (1) numeric summaries of my typing and mouse activity '
     '(speed, timing variation, backspace rate, movement distance) and the '
     'app\u2019s stress score are recorded; (2) the characters I type, window titles '
-    'and app names are never recorded; (3) any note I choose to write in the '
+    'and app names are never recorded; (3) if the camera is switched on, numeric '
+    'face measurements (whether a face is present, emotion scores, valence, '
+    'arousal, attention, cognitive load and detector confidence) are recorded with '
+    'the session \u2014 no images, video or face templates are ever stored, and the '
+    'camera stays off unless it is switched on; (4) any note I choose to write in the '
     'session journal, and the reflection Aura writes from it, are stored with the '
     'session and \u2014 if cloud sync is enabled \u2014 uploaded under my pseudonymous '
     'code, so I should not write anything I would not want in the research '
-    'dataset; (4) data is stored under a salted pseudonym and is not shared with '
-    'other participants; (5) I can withdraw at any time, which deletes my '
-    'sessions locally and from the database; (6) if I use Aura Search during a '
+    'dataset; (5) data is stored under a salted pseudonym and is not shared with '
+    'other participants; (6) I can withdraw at any time, and can ask for one '
+    'specific session to be deleted, which removes it locally and from the '
+    'database; (7) if I use Aura Search during a '
     'recorded session, the searches I type (or, if I choose, only a scrambled '
     'code for each search), the sources and layouts shown, whether I accept '
     'Aura\u2019s offers to change the layout, my answers to post-task questionnaires '
@@ -305,7 +322,7 @@ class ResearchCollector:
         self._search     = {'searches': 0, 'reformulations': 0, 'offers': 0, 'accepted': 0,
                             'dismissed': 0, 'undone': 0, 'expired': 0, 'counterfactual': 0,
                             'standard_view': 0, 'backtracks': 0, 'tasks': 0, 'surveys': 0,
-                            'sus': []}
+                            'camera_samples': 0, 'typing_windows': 0, 'sus': []}
         folder = _ensure_dir(os.path.join(SESSIONS_DIR, self.pseudonym))
         self.session_path = os.path.join(folder, self.session_id + '.jsonl')
         self._fh = open(self.session_path, 'a', encoding='utf-8', newline='\n')
@@ -325,7 +342,10 @@ class ResearchCollector:
             'tick_hz':    tick_hz,
             'device':     sys.platform,
         }
-        for k in ('ambient_enabled', 'pressure', 'block_id', 'task_set', 'order_row', 'pinned_model', 'model_mode'):
+        for k in ('ambient_enabled', 'pressure', 'block_id', 'task_set', 'order_row',
+                  'pinned_model', 'model_mode', 'camera_calibrated',
+                  'camera_baseline_valence', 'camera_baseline_arousal',
+                  'camera_baseline_attention'):
             if k in meta and meta[k] not in (None, ''):
                 header[k] = meta[k]
         self._append(header)
@@ -416,19 +436,25 @@ class ResearchCollector:
                 self._search[key] += 1
 
     def log_task(self, event, task_id, task='', duration_s=None, searches=None,
-                 pressure=None, block_id=None, task_set=None, timed_out=False):
-        if event not in ('start', 'end', 'abandon'):
+                 pressure=None, block_id=None, task_set=None, timed_out=False, extra=None):
+        if event not in ('start', 'end', 'abandon', 'metrics'):
             return
         rec = {'type': 'task', 't': self._t(), 'event': event, 'task_id': str(task_id)[:60],
                'task': (task or '')[:200], 'duration_s': duration_s, 'searches': searches,
                'pressure': pressure, 'block_id': block_id, 'task_set': task_set,
                'timed_out': bool(timed_out)}
+        if event == 'metrics':
+            for k, v in (extra or {}).items():
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    rec[k] = round(float(v), 4)
+                elif isinstance(v, bool):
+                    rec[k] = v
         if self._append(rec) and event == 'start':
             self._search['tasks'] += 1
 
     def log_survey(self, kind, task_id=None, answers=None, scores=None, answer_text=''):
-        """Post-task (SAM, NASA-TLX, Likert, success) or SUS questionnaire."""
-        if kind not in ('task', 'sus'):
+        """Post-task (SAM, NASA-TLX, Likert, success), SUS or feedback questionnaire."""
+        if kind not in ('task', 'sus', 'feedback'):
             return
         clean = {}
         for k, v in (answers or {}).items():
@@ -442,10 +468,48 @@ class ResearchCollector:
                'task_id': (str(task_id)[:60] if task_id else None), 'answers': clean,
                'scores': {k: v for k, v in (scores or {}).items() if isinstance(v, (int, float))},
                'answer_text': (answer_text or '').strip()[:500] or None}
+        if kind == 'feedback':
+            for k in ('guess_state', 'felt_state'):
+                v = (answers or {}).get(k)
+                if isinstance(v, str):
+                    rec[k] = v[:40]
         if self._append(rec):
             self._search['surveys'] += 1
             if kind == 'sus' and 'sus' in rec['scores']:
                 self._search['sus'].append(rec['scores']['sus'])
+
+    def log_camera(self, sample):
+        """One face sample (~1 Hz). Numeric whitelist only: never an image."""
+        s = sample or {}
+        rec = {'type': 'camera', 't': self._t()}
+        for k, v in s.items():
+            if k in ALLOWED_CAMERA and isinstance(v, (int, float)) and not isinstance(v, bool):
+                rec[k] = round(float(v), 4)
+        for k in ('face', 'dominant', 'engine_state'):
+            v = s.get(k)
+            if v is None:
+                continue
+            rec[k] = bool(v) if k == 'face' else str(v)[:32]
+        if self._append(rec):
+            self._search['camera_samples'] += 1
+
+    def log_typing(self, window):
+        """One answer-box typing window: timing and correction counts, no text."""
+        w = window or {}
+        rec = {'type': 'typing', 't': self._t(),
+               'task_id': (str(w.get('task_id'))[:60] if w.get('task_id') else None),
+               'surface': 'answer'}
+        for k, v in w.items():
+            if k in ALLOWED_TYPING and isinstance(v, (int, float)) and not isinstance(v, bool):
+                rec[k] = round(float(v), 4)
+        if self._append(rec):
+            self._search['typing_windows'] += 1
+
+    def log_task_metrics(self, task_id, metrics):
+        """Task-level outcome row (efficiency, baseline, typing error rate)."""
+        if not task_id:
+            return
+        self.log_task('metrics', task_id, extra=metrics)
 
     def log_tick(self, t_s, score, tier, features, brightness=None,
                  breathing=0, simulated=0, label=None):
@@ -576,7 +640,7 @@ def _read_session(path):
 def _read_session_full(path):
     """All records of a session grouped by type (search-era records included)."""
     out = {'header': {}, 'summary': {}, 'tick': [], 'search': [], 'search_event': [],
-           'task': [], 'survey': []}
+           'task': [], 'survey': [], 'camera': [], 'typing': []}
     bad = 0
     with open(path, encoding='utf-8') as f:
         for line in f:
@@ -620,6 +684,96 @@ def list_sessions():
             if name.endswith('.jsonl'):
                 out.append(os.path.join(root, name))
     return sorted(out)
+
+
+DELETIONS_LOG = os.path.join(DATA_ROOT, 'deletions.jsonl')
+
+
+def _session_index_entry(path):
+    """Header-derived row for the Sessions list (no record contents)."""
+    try:
+        hdr, _ticks, summary = _read_session(path)
+    except Exception:
+        hdr, summary = {}, {}
+    sid = hdr.get('session_id') or os.path.basename(path)[:-6]
+    return {
+        'session_id': sid,
+        'file': os.path.basename(path),
+        'pseudonym': hdr.get('pseudonym') or os.path.basename(os.path.dirname(path)),
+        'started': hdr.get('started'),
+        'condition': hdr.get('condition'),
+        'pressure': hdr.get('pressure'),
+        'block_id': hdr.get('block_id'),
+        'task_set': hdr.get('task_set'),
+        'order_row': hdr.get('order_row'),
+        'finalized': bool(summary),
+        'size_kb': round(os.path.getsize(path) / 1024.0, 1),
+        'mtime': os.path.getmtime(path),
+        'path': path,
+    }
+
+
+def sessions_index():
+    """Newest-first list of stored sessions for the delete UI."""
+    rows = [_session_index_entry(p) for p in list_sessions()]
+    return sorted(rows, key=lambda r: r.get('mtime') or 0, reverse=True)
+
+
+def _tombstone(session_id, path, reason):
+    """Record that a session was deleted, so exports and audits can account for it."""
+    try:
+        _ensure_dir(DATA_ROOT)
+        with open(DELETIONS_LOG, 'a', encoding='utf-8') as f:
+            f.write(json.dumps({'deleted_at': _now(), 'session_id': session_id,
+                                'pseudonym': os.path.basename(os.path.dirname(path)),
+                                'file': os.path.basename(path), 'reason': reason}) + '\n')
+    except OSError:
+        pass
+
+
+def delete_session(session_id, reason='facilitator request'):
+    """Delete one session file (and its .synced marker) after writing a tombstone.
+
+    Returns the deleted entry, or None when the id is unknown. Other sessions are
+    untouched; the tombstone keeps the deletion auditable without its content.
+    """
+    want = (session_id or '').strip()
+    if not want:
+        return None
+    for path in list_sessions():
+        sid = os.path.basename(path)[:-6]
+        if sid != want:
+            continue
+        entry = _session_index_entry(path)
+        _tombstone(sid, path, reason)
+        try:
+            os.remove(path)
+        except OSError:
+            return None
+        try:
+            os.remove(path + '.synced')
+        except OSError:
+            pass
+        return entry
+    return None
+
+
+def deletion_log(limit=200):
+    rows = []
+    try:
+        with open(DELETIONS_LOG, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rows.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        return []
+    return rows[-limit:]
+
 
 
 _META_KEYS = ('condition', 'pressure', 'block_id', 'task_set', 'order_row')
@@ -703,17 +857,29 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
     event_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'order_row',
                   't', 'kind', 'search_id', 'target', 'from', 'latency_s', 'reason']
     task_cols = ['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set', 'order_row',
-                 't', 'event', 'task_id', 'task', 'duration_s', 'searches', 'timed_out']
+                 't', 'event', 'task_id', 'task', 'duration_s', 'searches', 'timed_out',
+                 'efficiency', 'effectiveness', 'success', 'baseline_time_s', 'time_ratio',
+                 'time_saved_pct', 'searches_per_min', 'typing_error_rate', 'typing_keys',
+                 'typing_backspaces', 'chars_typed', 'chars_final', 'chars_per_min']
     sam_tlx = ['sam_valence', 'sam_arousal', 'sam_dominance',
                'tlx_mental', 'tlx_physical', 'tlx_temporal', 'tlx_performance',
                'tlx_effort', 'tlx_frustration',
                'personalization', 'control', 'trust', 'success']
     survey_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'task_set', 'order_row',
                     't', 'kind', 'task_id', 'completed']
-                   + sam_tlx + ['raw_tlx', 'sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text'])
+                   + sam_tlx + ['raw_tlx', 'sus_items', 'sus', 'efficiency', 'effectiveness', 'answer_text',
+                                'baseline_time_s', 'guess_state', 'felt_state', 'accuracy_rating'])
+    camera_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'order_row',
+                    't', 'face', 'face_count', 'dominant', 'engine_state', 'valence', 'arousal',
+                    'attention', 'cognitive_load', 'confidence', 'detector_confidence',
+                    'volatility', 'head_pitch', 'latency_ms'])
+    typing_cols = (['session_id', 'pseudonym', 'condition', 'pressure', 'block_id', 'order_row',
+                    't', 'task_id', 'surface', 'keys', 'backspaces', 'deletes', 'error_rate',
+                    'chars_typed', 'chars_final', 'chars_per_min', 'corrections_per_100_chars',
+                    'keys_per_second'])
 
     search_paths = {k: os.path.join(dest_dir, k + '.csv')
-                    for k in ('searches', 'search_events', 'tasks', 'surveys')}
+                    for k in ('searches', 'search_events', 'tasks', 'surveys', 'camera', 'typing')}
     counts = dict.fromkeys(search_paths, 0)
 
     seen_keys = set()
@@ -726,7 +892,9 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
          open(search_paths['searches'], 'w', encoding='utf-8', newline='') as f1, \
          open(search_paths['search_events'], 'w', encoding='utf-8', newline='') as f2, \
          open(search_paths['tasks'], 'w', encoding='utf-8', newline='') as f3, \
-         open(search_paths['surveys'], 'w', encoding='utf-8', newline='') as f4:
+         open(search_paths['surveys'], 'w', encoding='utf-8', newline='') as f4, \
+         open(search_paths['camera'], 'w', encoding='utf-8', newline='') as f5, \
+         open(search_paths['typing'], 'w', encoding='utf-8', newline='') as f6:
         tw = csv.DictWriter(tf, fieldnames=tick_cols, extrasaction='ignore')
         sw = csv.DictWriter(sf, fieldnames=sess_cols, extrasaction='ignore')
         w = {
@@ -734,6 +902,8 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
             'search_events': csv.DictWriter(f2, fieldnames=event_cols, extrasaction='ignore'),
             'tasks': csv.DictWriter(f3, fieldnames=task_cols, extrasaction='ignore'),
             'surveys': csv.DictWriter(f4, fieldnames=survey_cols, extrasaction='ignore'),
+            'camera': csv.DictWriter(f5, fieldnames=camera_cols, extrasaction='ignore'),
+            'typing': csv.DictWriter(f6, fieldnames=typing_cols, extrasaction='ignore'),
         }
         tw.writeheader()
         sw.writeheader()
@@ -884,13 +1054,22 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
             for r in d['task']:
                 w['tasks'].writerow(_merge_meta(base, r))
                 counts['tasks'] += 1
+            for r in d['camera']:
+                w['camera'].writerow(_merge_meta(base, r))
+                counts['camera'] += 1
+            for r in d['typing']:
+                w['typing'].writerow(_merge_meta(base, r))
+                counts['typing'] += 1
             for r in d['survey']:
                 a, sc = r.get('answers') or {}, r.get('scores') or {}
                 row = dict(base, t=r.get('t'), kind=r.get('kind'), task_id=r.get('task_id'),
                            completed=a.get('completed'), answer_text=r.get('answer_text'),
                            sus_items='|'.join(str(int(x)) for x in a.get('sus_items') or []),
                            raw_tlx=sc.get('raw_tlx'), sus=sc.get('sus'),
-                           efficiency=sc.get('efficiency'), effectiveness=sc.get('effectiveness'))
+                           efficiency=sc.get('efficiency'), effectiveness=sc.get('effectiveness'),
+                           baseline_time_s=a.get('baseline_time_s'),
+                           guess_state=r.get('guess_state'), felt_state=r.get('felt_state'),
+                           accuracy_rating=sc.get('accuracy_rating'))
                 row.update({k: a.get(k) for k in sam_tlx})
                 w['surveys'].writerow(row)
                 counts['surveys'] += 1
@@ -917,7 +1096,10 @@ def export_dataset(dest_dir, dedupe=True, include_incomplete=False):
             'search_events': counts['search_events'],
             'tasks': counts['tasks'],
             'surveys': counts['surveys'],
+            'camera': counts['camera'],
+            'typing': counts['typing'],
         },
+        'deleted_sessions': len(deletion_log()),
         'privacy_note': (
             'De-identified export: pseudonym is the salted SHA-256 digest of the '
             'participant code. Raw participant codes and the salt are never included.'

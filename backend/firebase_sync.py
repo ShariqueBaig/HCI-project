@@ -504,6 +504,30 @@ class FirebaseSync:
             self.last_error = 'erase failed: ' + out['errors'][0]
         return out
 
+    def delete_session_doc(self, pseudonym, session_id):
+        '''Erase one uploaded session document (per-session delete). Never raises.
+
+        The document id is derived the same way as in push_session, and the
+        Firestore rules also require resource.data.uid == request.auth.uid, so an
+        install can only erase what it uploaded.
+        '''
+        if not self.enabled or not pseudonym or not session_id:
+            return {'deleted': 0, 'failed': 0, 'errors': ['disabled']}
+        doc_id = '{}_{}'.format(pseudonym, session_id)
+        doc_id = ''.join(c for c in doc_id if c.isalnum() or c in '-_')
+        url = FIRESTORE_URL.format(project=self.config['project_id'],
+                                   path='{}/{}'.format(self.config['collection'], doc_id))
+        try:
+            self._request(url, method='DELETE',
+                          headers={'Authorization': 'Bearer ' + self.token()})
+            return {'deleted': 1, 'failed': 0, 'errors': []}
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return {'deleted': 1, 'failed': 0, 'errors': []}
+            return {'deleted': 0, 'failed': 1, 'errors': ['HTTP {}'.format(e.code)]}
+        except Exception as e:
+            return {'deleted': 0, 'failed': 1, 'errors': [str(e)[:80]]}
+
 
 # ---------------------------------------------------------------------- CLI
 def _main(argv=None):

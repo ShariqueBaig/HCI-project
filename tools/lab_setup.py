@@ -304,6 +304,46 @@ def cmd_check(args):
     print('  ambient    :', 'enabled' if settings.get('ambient_enabled', True) else 'isolated (off)')
     print('  detector   :', settings.get('model_mode', 'formula'), '| pinned:', settings.get('study_pin_model', 'openai/gpt-4.1-nano'))
 
+    print('\nCamera / face telemetry')
+    try:
+        import importlib.util as _ilu
+        for mod in ('cv2', 'onnxruntime', 'numpy', 'pywebview'):
+            present = _ilu.find_spec(mod) is not None
+            print('  {:<12s}: {}'.format(mod, 'present' if present else 'MISSING'))
+        from backend.vision.sensor import vision_available
+        avail, why = vision_available()
+        if avail:
+            ok('camera stack: opencv + onnxruntime available')
+        else:
+            bad('camera unavailable: {}'.format(why))
+            study_ok = False
+    except Exception as e:
+        bad('camera stack import failed: {}'.format(e))
+        study_ok = False
+
+    models_dir = os.path.join(DATA_DIR, 'models')
+    models = sorted(n for n in os.listdir(models_dir) if n.endswith('.onnx')) \
+        if os.path.isdir(models_dir) else []
+    if models:
+        ok('ONNX models: ' + ', '.join(models))
+    else:
+        bad('no ONNX models in {} - run: python -m backend.vision.model_manager prefetch'
+            .format(models_dir))
+        study_ok = False
+
+    info_path = os.path.join(DATA_DIR, 'build_info.json')
+    if os.path.isfile(info_path):
+        try:
+            with open(info_path, encoding='utf-8') as f:
+                info = json.load(f)
+            if info.get('vision_bundled'):
+                ok('exe build {}: vision bundled, {} model(s)'.format(
+                    info.get('built_at', '?'), len(info.get('models') or [])))
+            else:
+                warn('exe build {} does NOT bundle the camera stack'.format(info.get('built_at', '?')))
+        except Exception:
+            pass
+
     rows = sorted(session_rows(), key=lambda r: os.path.getmtime(r[0]), reverse=True)[:5]
     print('\nSessions recorded on this station')
     if not rows:
@@ -673,6 +713,45 @@ def interactive_mode():
     return 0
 
 
+def cmd_sync_status(args):
+    """Where the cloud copies stand: sign-in, queue and per-session state."""
+    s = sync()
+    print('Database')
+    print('  enabled    :', s.enabled)
+    print('  status     :', s.status_line())
+    try:
+        print('  station uid:', s.uid)
+    except Exception as e:
+        print('  sign-in    : failed:', e)
+    try:
+        print('  pending    :', len(s.pending()), 'session(s) queued')
+    except Exception:
+        pass
+    rows = sorted(session_rows(), key=lambda r: os.path.getmtime(r[0]), reverse=True)
+    synced = sum(1 for _p, _n, _f, up in rows if up)
+    print('  sessions   : {} local, {} uploaded'.format(len(rows), synced))
+    for path, n_ticks, finished, up in rows[:10]:
+        print('    {}  {:>6} ticks  {}'.format(
+            os.path.basename(path), n_ticks,
+            'uploaded' if up else ('ready' if finished else 'incomplete')))
+    return 0 if s.enabled else 1
+
+
+def cmd_delete_session(args):
+    """Delete one local session file (and its upload marker) by session id."""
+    from backend import research as rm
+    entry = rm.delete_session(args.session_id)
+    if not entry:
+        bad('no session with id {}'.format(args.session_id))
+        return 1
+    ok('deleted {} ({})'.format(entry['session_id'], entry['file']))
+    if args.cloud:
+        s = sync()
+        if s.enabled:
+            print('  cloud:', s.delete_session_doc(entry['pseudonym'], entry['session_id']))
+    return 0
+
+
 def main(argv=None):
     if argv is None and len(sys.argv) == 1:
         return interactive_mode()
@@ -716,6 +795,14 @@ def main(argv=None):
 
     p = sub.add_parser('verify', help='check that finished sessions reached Firestore')
     p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser('sync-status', help='show upload queue and per-session cloud state')
+    p.set_defaults(func=cmd_sync_status)
+
+    p = sub.add_parser('delete-session', help='delete one local session (and its cloud copy)')
+    p.add_argument('session_id', help='session id, e.g. 20261208-120000-ab12cd')
+    p.add_argument('--cloud', action='store_true', help='also delete the Firestore document')
+    p.set_defaults(func=cmd_delete_session)
 
     p = sub.add_parser('reset', help='remove the participant code, journal and Spotify login')
     p.add_argument('--wipe-sessions', action='store_true', help='also delete local session files')

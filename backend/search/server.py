@@ -49,6 +49,9 @@ class SearchRequest(BaseModel):
 class TypingReport(BaseModel):
     events: list = Field(default_factory=list, max_length=400)
     now: float
+    surface: str = Field(default='query', pattern='^(query|answer)$')
+    chars_typed: int = Field(default=0, ge=0, le=100000)
+    chars_final: int = Field(default=0, ge=0, le=100000)
 
 
 class BehaviourEvent(BaseModel):
@@ -123,10 +126,38 @@ class TaskStart(BaseModel):
 
 
 class SurveyBody(BaseModel):
-    kind: str = Field(pattern='^(task|sus)$')
+    kind: str = Field(pattern='^(task|sus|feedback)$')
     task_id: str = Field(default='', max_length=60)
     answers: dict = Field(default_factory=dict)
     answer_text: str = Field(default='', max_length=500)
+
+
+class BlockStart(BaseModel):
+    code: str = Field(min_length=1, max_length=16)
+    block_id: str = Field(default='', max_length=8)
+
+
+class BlockEnd(BaseModel):
+    code: str = Field(default='', max_length=16)
+    block_id: str = Field(default='', max_length=8)
+    perceived_stress: Optional[int] = Field(default=None, ge=0, le=10)
+    mood: Optional[int] = Field(default=None, ge=0, le=10)
+    note: str = Field(default='', max_length=500)
+    skip_ratings: bool = False
+
+
+class StudyFeedback(BaseModel):
+    verdict: str = Field(default='', pattern='^(yes|partly|no|)$')
+    guess_state: str = Field(default='', max_length=40)
+    felt_state: str = Field(default='', max_length=40)
+    accuracy_rating: Optional[float] = Field(default=None, ge=0, le=100)
+    note: str = Field(default='', max_length=500)
+    task_id: str = Field(default='', max_length=60)
+
+
+class SessionDelete(BaseModel):
+    session_id: str = Field(min_length=1, max_length=80)
+    confirm: bool = False
 
 
 class ComfortUpdate(BaseModel):
@@ -218,6 +249,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     if controller is not None:
         controller._hub = hub
     hub.anticipator.listener = research.record_anticipation
+    hub.camera_listener = research.record_camera_sample
     if chain is None:
         from backend.search.providers import ProviderChain
         chain = ProviderChain()
@@ -793,6 +825,216 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             raise HTTPException(status_code=422, detail=str(e))
         return {'ok': True, 'scores': scores, 'recorded': research.recording}
 
+    # ------------------------------------------- Study 1 block protocol --
+    STUDY_PIN_MODEL = 'openai/gpt-4.1-nano'
+
+    def _completed_blocks(code):
+        from backend import research as rm
+        try:
+            pseudo = rm.pseudonym(code)
+        except Exception:
+            return []
+        done = set()
+        for path in rm.sessions_for(pseudo):
+            try:
+                hdr, _ticks, _summary = rm._read_session(path)
+            except Exception:
+                continue
+            b = (hdr or {}).get('block_id')
+            if b:
+                done.add(str(b).strip().upper())
+        return sorted(done)
+
+    def _consent_issue(code):
+        from backend import research as rm
+        st = rm.consent_status()
+        if not st.get('granted'):
+            return 'Consent is not on file yet - open Setup and give consent first.'
+        if st.get('pseudonym') and st.get('pseudonym') != rm.pseudonym(code):
+            return 'Consent on file belongs to a different participant code.'
+        return None
+
+    def _yoked_history(code):
+        from backend import research as rm
+        paths = sorted(rm.list_sessions(), key=os.path.getmtime, reverse=True)
+
+        def policies(path):
+            d = rm._read_session_full(path)
+            if (d.get('header') or {}).get('condition') != 'intervention':
+                return None
+            p = [s.get('policy') for s in (d.get('search') or []) if s.get('policy')]
+            return p or None
+
+        pseudo = rm.pseudonym(code)
+        for path in paths:
+            if os.path.basename(os.path.dirname(path)) != pseudo:
+                continue
+            p = policies(path)
+            if p:
+                return {'policies': p, 'source': os.path.basename(path), 'own': True}
+        for path in paths:
+            p = policies(path)
+            if p:
+                return {'policies': p, 'source': os.path.basename(path), 'own': False}
+        return None
+
+    @app.get('/api/study/plan')
+    def study_plan(code: str = ''):
+        from backend import study_design as sd
+        if not (code or '').strip():
+            raise HTTPException(status_code=422, detail='participant code is required')
+        try:
+            plan = sd.plan_for(code)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        done = _completed_blocks(plan['code'])
+        plan['done_block_ids'] = done
+        plan['next'] = sd.next_block(plan, done)
+        plan['consent_issue'] = _consent_issue(plan['code'])
+        return plan
+
+    @app.post('/api/study/block/start')
+    def study_block_start(body: BlockStart):
+        from backend import study_design as sd
+        try:
+            plan = sd.plan_for(body.code)
+            block = sd.block_for(body.code, body.block_id or 'B1')
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail=str(e))
+        if controller is None:
+            raise HTTPException(status_code=409, detail='no controller available')
+        if getattr(controller, '_collector', None) is not None:
+            raise HTTPException(status_code=409, detail='A recording is already running - end the current block first.')
+        issue = _consent_issue(plan['code'])
+        if issue:
+            raise HTTPException(status_code=409, detail=issue)
+        done = _completed_blocks(plan['code'])
+        waiting = [b for b in plan['blocks']
+                   if b['index'] < block['index'] and b['block_id'] not in done]
+        if waiting:
+            raise HTTPException(status_code=409, detail='Start {} before {}.'.format(
+                waiting[0]['block_id'], block['block_id']))
+        yoked = None
+        if block['yoked']:
+            yoked = _yoked_history(plan['code'])
+            if not yoked:
+                raise HTTPException(status_code=409,
+                                    detail='No C2 (state-aware) trace found to replay. Run one C2 block first.')
+            hub.set_yoked_schedule(yoked['policies'], source=yoked['source'])
+            hub.reset_yoked()
+        keep = ('study_condition', 'ambient_enabled', 'study_pressure', 'study_block_id',
+                'study_task_set', 'study_order_row', 'study_pin_model')
+        before = {k: controller.settings.get(k) for k in keep}
+        try:
+            controller.settings['participant_code'] = plan['code']
+            controller.update_engine_settings({
+                'study_condition': block['condition'],
+                'ambient_enabled': False,
+                'study_pressure': block['pressure'],
+                'study_block_id': block['block_id'],
+                'study_task_set': block['task_id'],
+                'study_order_row': plan['order_row'],
+                'study_pin_model': STUDY_PIN_MODEL,
+            })
+            recording = controller.start_recording()
+        except PermissionError as e:
+            for k, v in before.items():
+                controller.settings[k] = v
+            raise HTTPException(status_code=409, detail=str(e))
+        hub.tick()
+        return {'plan': plan, 'block': block, 'recording': recording, 'yoked': yoked}
+
+    @app.post('/api/study/block/end')
+    def study_block_end(body: BlockEnd):
+        from backend import study_design as sd
+        block = None
+        if (body.code or '').strip() and (body.block_id or '').strip():
+            try:
+                block = sd.block_for(body.code, body.block_id)
+            except ValueError as e:
+                raise HTTPException(status_code=422, detail=str(e))
+        if block and block['sus'] and not research.status().get('sus_done'):
+            raise HTTPException(status_code=409,
+                                detail='This block closes an interface arm - submit the SUS questionnaire first.')
+        if research.active_task_id():
+            research.end_task()
+        report = research.block_report()
+        if controller is None:
+            return {'block': block, 'state': 'idle', 'report': report}
+        if body.skip_ratings or (body.perceived_stress is not None and body.mood is not None):
+            status = controller.finalize_recording(perceived_stress=body.perceived_stress,
+                                                   mood=body.mood, note=body.note,
+                                                   skip_ratings=body.skip_ratings)
+            state = 'finalized'
+        else:
+            status = controller.stop_recording()
+            state = 'pending_finalize'
+        return {'block': block, 'state': state, 'recording': status, 'report': report}
+
+    @app.get('/api/study/block/report')
+    def study_block_report():
+        return research.block_report()
+
+    @app.post('/api/study/feedback')
+    def study_feedback(body: StudyFeedback):
+        answers = {'guess_state': body.guess_state, 'felt_state': body.felt_state,
+                   'verdict': body.verdict}
+        if body.accuracy_rating is not None:
+            answers['accuracy_rating'] = body.accuracy_rating
+        scores = research.record_survey('feedback', answers, body.task_id or None, body.note)
+        return {'ok': True, 'scores': scores, 'recorded': research.recording}
+
+    @app.get('/api/app/study/sessions')
+    def app_study_sessions(code: str = ''):
+        from backend import research as rm
+        rows = rm.sessions_index()
+        if (code or '').strip():
+            pseudo = rm.pseudonym(code)
+            rows = [r for r in rows if r.get('pseudonym') == pseudo]
+        for r in rows:
+            r.pop('path', None)
+        return {'sessions': rows, 'deletions': rm.deletion_log(50), 'count': len(rows)}
+
+    @app.post('/api/app/study/session/delete')
+    def app_study_session_delete(body: SessionDelete):
+        from backend import research as rm
+        if not body.confirm:
+            raise HTTPException(status_code=400,
+                                detail='Explicit confirmation is required to delete a session.')
+        if controller is not None and getattr(controller, '_collector', None) is not None:
+            raise HTTPException(status_code=409, detail='Stop the recording before deleting sessions.')
+        entry = rm.delete_session(body.session_id, reason='facilitator delete')
+        if not entry:
+            raise HTTPException(status_code=404, detail='session not found')
+        cloud = None
+        sync = getattr(controller, 'sync', None) if controller is not None else None
+        if sync is not None and sync.enabled:
+            cloud = sync.delete_session_doc(entry['pseudonym'], entry['session_id'])
+        return {'deleted': entry['session_id'], 'cloud': cloud}
+
+    # ------------------------------------------------ camera calibration --
+    @app.get('/api/app/calibration/camera')
+    def app_cam_calib_get():
+        return controller.camera_calibration_status()
+
+    @app.post('/api/app/calibration/camera/start')
+    def app_cam_calib_start():
+        return controller.start_camera_calibration()
+
+    @app.post('/api/app/calibration/camera/sample')
+    def app_cam_calib_sample(body: dict):
+        sample = body.get('sample') if isinstance(body, dict) else None
+        if not sample:
+            if hub.camera is None or not hub.camera.active:
+                return {'active': False, 'status': 'no_camera', 'samples': 0,
+                        'message': 'Switch the camera on first.', 'calibrated': False}
+            sample = hub.camera.latest() or {}
+        return controller.ingest_camera_calibration(sample)
+
+    @app.post('/api/app/calibration/camera/finish')
+    def app_cam_calib_finish():
+        return controller.finish_camera_calibration()
+
     @app.get('/api/anticipation/log')
     def anticipation_log():
         return {'log': hub.anticipator.recent_log(200)}
@@ -817,6 +1059,18 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
 
     @app.post('/api/telemetry/typing')
     def telemetry_typing(body: TypingReport):
+        if body.surface == 'answer':
+            presses = [e for e in body.events if isinstance(e, dict) and e.get('k') in ('n', 'b', 'r', 'rb', 'c')]
+            counts = {k: sum(1 for e in presses if e.get('k') == k) for k in ('n', 'b', 'r', 'rb', 'c')}
+            snap = research.record_answer_typing({
+                'keys': len(presses),
+                'backspaces': counts['b'],
+                'repeat_backspaces': counts['rb'] + counts['r'],
+                'word_deletes': counts['c'],
+                'chars_typed': body.chars_typed,
+                'chars_final': body.chars_final,
+            })
+            return {'surface': 'answer', 'typing': snap}
         snap = hub.typing.ingest(body.events, body.now)
         return {'score': snap['score'], 'fresh': snap['fresh']}
 

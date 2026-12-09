@@ -215,8 +215,13 @@ class ExportPipelineTests(unittest.TestCase):
                 self.assertTrue(all(e['order_row'] == 'R2' for e in ev_rows))
 
                 task_rows = _read_csv(exp['tasks_csv'])
-                self.assertEqual([(r['task_id'], r['event']) for r in task_rows],
+                lifecycle = [(r['task_id'], r['event']) for r in task_rows if r['event'] != 'metrics']
+                self.assertEqual(lifecycle,
                                  [('t-one', 'start'), ('t-one', 'end'), ('t-two', 'start'), ('t-two', 'abandon')])
+                # Post-task outcome row (efficiency, baseline, typing error rate)
+                metrics = [r for r in task_rows if r['event'] == 'metrics']
+                self.assertEqual([r['task_id'] for r in metrics], ['t-one'])
+                self.assertNotEqual(metrics[0]['efficiency'], '')
                 self.assertTrue(all(r['order_row'] == 'R2' for r in task_rows))
 
                 sv_rows = _read_csv(exp['surveys_csv'])

@@ -19,6 +19,16 @@ logger = logging.getLogger("aura.vision")
 EMOTION_KEYS = ["anger", "contempt", "disgust", "fear", "happiness", "neutral", "sadness", "surprise"]
 
 
+def _load_haar():
+    """Optional Haar fallback detector; None when unavailable (e.g. OpenCV 5)."""
+    try:
+        path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        return cv2.CascadeClassifier(path)
+    except Exception as exc:  # noqa: BLE001 - fallback only
+        logger.info("Haar cascade unavailable (%s); using YuNet only", exc)
+        return None
+
+
 def _softmax(logits: np.ndarray) -> np.ndarray:
     shifted = logits - np.max(logits)
     exps = np.exp(shifted)
@@ -39,9 +49,9 @@ class VisionEngine:
         self._camera_error: str | None = None
         self._detector = models.create_yunet(640, 480)
         self._detector_size: tuple[int, int] = (640, 480)
-        self._haar = cv2.CascadeClassifier(
-            cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
-        )
+        # Haar is only a fallback for when YuNet is unavailable. OpenCV 5 no
+        # longer ships CascadeClassifier, so it must never break the camera.
+        self._haar = _load_haar()
         self._latest_result: dict[str, Any] = self._empty_result(camera_active=False)
         # Annotated JPEG preview, encoded only while the user has Search's explain
         # panel open. It stays in memory (latest frame only) and is never written.
@@ -183,7 +193,7 @@ class VisionEngine:
                             "landmarks": landmarks,
                         }
                     )
-        else:
+        elif self._haar is not None:
             gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
             rects = self._haar.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(48, 48))
             for (x, y, bw, bh) in rects:

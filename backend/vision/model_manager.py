@@ -13,11 +13,41 @@ import onnxruntime as ort
 
 logger = logging.getLogger("aura.models")
 
-# Writable and git-ignored (data/), so a frozen AuraUI.exe can download into it.
-# Models are fetched from their GitHub releases only when the camera is first
-# switched on; they are never bundled into the exe.
+# Models live beside the app (data/models) so a station can also use them
+# offline. build_exe.py bundles this folder into AuraUI.exe, and the lookup
+# below prefers a bundled copy before ever touching the network.
 from backend.paths import base_dir as _base_dir
+from backend.paths import resource_dirs as _resource_dirs
 MODELS_DIR = Path(_base_dir()) / "data" / "models"
+
+
+def model_dirs() -> list[Path]:
+    """Every folder that may already hold the ONNX models (bundled first)."""
+    dirs: list[Path] = []
+    for root in _resource_dirs():
+        p = Path(root) / "data" / "models"
+        if p not in dirs:
+            dirs.append(p)
+    if MODELS_DIR not in dirs:
+        dirs.append(MODELS_DIR)
+    return dirs
+
+
+def _existing(spec: dict[str, Any]) -> Path | None:
+    """A usable copy of this model, or None. Never downloads."""
+    for folder in model_dirs():
+        p = folder / spec["filename"]
+        if p.is_file() and p.stat().st_size >= spec["min_bytes"]:
+            return p
+    return None
+
+
+def _ensure_model(spec: dict[str, Any]) -> Path:
+    """Bundled/local copy first, download only as a fallback."""
+    found = _existing(spec)
+    if found is not None:
+        return found
+    return _download_file(spec["url"], MODELS_DIR / spec["filename"], spec["min_bytes"])
 
 YUNET_SPEC = {
     "filename": "face_detection_yunet_2023mar.onnx",
@@ -81,8 +111,7 @@ class ModelBundle:
     def load(self) -> "ModelBundle":
         """Ensure models are downloaded and validated with dry-run inference."""
         try:
-            yunet_dest = MODELS_DIR / YUNET_SPEC["filename"]
-            _download_file(YUNET_SPEC["url"], yunet_dest, YUNET_SPEC["min_bytes"])
+            yunet_dest = _ensure_model(YUNET_SPEC)
             # Test instantiating YuNet
             detector = cv2.FaceDetectorYN.create(str(yunet_dest), "", (320, 320), 0.7, 0.3, 5000)
             if detector is None:
@@ -96,8 +125,7 @@ class ModelBundle:
         # Try HSEmotion first, fallback to FER+ if needed
         for kind, spec in [("hsemotion", HSEMOTION_SPEC), ("ferplus", FERPLUS_SPEC)]:
             try:
-                dest = MODELS_DIR / spec["filename"]
-                _download_file(spec["url"], dest, spec["min_bytes"])
+                dest = _ensure_model(spec)
                 session = ort.InferenceSession(str(dest), providers=["CPUExecutionProvider"])
                 inp = session.get_inputs()[0]
                 outputs = session.get_outputs()
@@ -155,9 +183,30 @@ class ModelBundle:
     def status_dict(self) -> dict[str, Any]:
         return {
             "ready": self.ready,
+            "model_path": str(self.emotion_path) if self.emotion_path else None,
             "yunet_available": self.yunet_available,
             "emotion_model": self.emotion_kind,
             "emotion_file": self.emotion_path.name if self.emotion_path else None,
             "classes": self.emotion_classes,
             "error": self.error,
         }
+
+
+def prefetch() -> int:
+    """Make sure the ONNX models exist locally; used by build_exe.py."""
+    bundle = ModelBundle().load()
+    status = bundle.status_dict()
+    print("[models] ready={ready} detector={yunet} emotion={emotion} ({file})".format(
+        ready=status["ready"], yunet=status["yunet_available"],
+        emotion=status["emotion_model"], file=status["emotion_file"]))
+    if status["error"]:
+        print("[models] error: {}".format(status["error"]))
+    return 0 if status["ready"] and status["yunet_available"] else 1
+
+
+if __name__ == "__main__":
+    import sys as _sys
+    if "prefetch" in _sys.argv[1:]:
+        raise SystemExit(prefetch())
+    print("usage: python -m backend.vision.model_manager prefetch")
+    raise SystemExit(2)

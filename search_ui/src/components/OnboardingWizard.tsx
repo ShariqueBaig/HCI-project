@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiPost } from '../api';
 import type { AppStatus, ThemeId } from '../types';
 import { ThemeCards } from './ThemePicker';
+import { CameraCheck } from './CameraCheck';
 
 const PASSAGE =
   'Calm technology works quietly in the background without demanding your constant attention. ' +
@@ -495,6 +496,8 @@ export function OnboardingWizard({
                 </div>
               )}
             </div>
+
+            <CameraCheck onRefresh={onRefresh} />
 
             <div className="flex flex-wrap justify-between gap-2 pt-2">
               <div className="flex gap-2">

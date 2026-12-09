@@ -14,7 +14,8 @@ queries (the typing signal).
 import threading
 import time
 
-from backend.study_metrics import compute_iso_metrics, compute_raw_tlx, compute_sus
+from backend.study_metrics import (compute_cv_sam_alignment, compute_iso_metrics,
+                                   compute_raw_tlx, compute_sus, stress_sam_alignment)
 
 SUS_LEN = 10
 
@@ -27,6 +28,14 @@ class ResearchBridge:
         self._session_collector = None
         self._completed_ids = []
         self._sus_done = False
+        self._typing = self._empty_typing()
+        self._last_ended = None
+
+    @staticmethod
+    def _empty_typing():
+        return {'keys': 0.0, 'backspaces': 0.0, 'deletes': 0.0, 'error_rate': 0.0,
+                'chars_typed': 0.0, 'chars_final': 0.0, 'chars_per_min': 0.0,
+                'corrections_per_100_chars': 0.0}
 
     def _sync_session_locked(self, c):
         if c is not self._session_collector:
@@ -64,6 +73,7 @@ class ResearchBridge:
         with self._lock:
             if self.task:
                 self._end_locked('abandon')
+            self._typing = self._empty_typing()
             self.task = {'id': task_id, 'task': task_text, 'started': time.time(),
                          'searches': 0, 'rage': 0, 'pressure': pressure,
                          'block_id': block_id, 'task_set': task_set,
@@ -98,6 +108,7 @@ class ResearchBridge:
             return None
         self.task = None
         duration = round(time.time() - t['started'], 1)
+        self._last_ended = dict(t, duration_s=duration)
         c = self.collector()
         if c:
             c.log_task(event, t['id'], t['task'], duration_s=duration, searches=t['searches'],
@@ -157,16 +168,68 @@ class ResearchBridge:
         if c:
             c.log_search_event(kind, search_id, target, origin, reason, latency_s)
 
+    def record_camera_sample(self, sample, state=None):
+        '''One ~1 Hz face sample from the state hub (numeric fields only).'''
+        c = self.collector()
+        if not c:
+            return False
+        payload = dict(sample or {})
+        if state:
+            payload['engine_state'] = state
+        c.log_camera(payload)
+        return True
+
     def record_anticipation(self, entry):
         """Listener for Anticipator decisions (proposal/accept/dismiss/undo/...)."""
         self.record_event(entry.get('kind'), entry.get('search_id'), entry.get('target'),
                           entry.get('from'), entry.get('reason'), entry.get('latency_s'))
 
+    # -------------------------------------------------- answer-box typing --
+    def record_answer_typing(self, window):
+        """Accumulate and store answer-box typing metrics (timing/counts only)."""
+        w = dict(window or {})
+        keys = float(w.get('keys') or 0)
+        weighted = (float(w.get('backspaces') or 0)
+                    + 3.0 * float(w.get('repeat_backspaces') or 0)
+                    + 4.0 * float(w.get('word_deletes') or 0))
+        with self._lock:
+            t = self._typing
+            t['keys'] += keys
+            t['backspaces'] += float(w.get('backspaces') or 0)
+            t['deletes'] += float(w.get('word_deletes') or 0)
+            t['_weighted'] = t.get('_weighted', 0.0) + weighted
+            t['chars_typed'] += float(w.get('chars_typed') or 0)
+            t['chars_final'] = float(w.get('chars_final') or 0)
+            elapsed_min = max(0.05, (time.time() - self.task['started']) / 60.0) if self.task else 1.0
+            t['error_rate'] = round(min(1.0, t['_weighted'] / max(t['keys'], 1.0)), 4)
+            t['chars_per_min'] = round(t['chars_typed'] / elapsed_min, 1)
+            t['corrections_per_100_chars'] = round(
+                100.0 * (t['backspaces'] + t['deletes']) / max(t['chars_typed'], 1.0), 2)
+            snapshot = {k: v for k, v in t.items() if not k.startswith('_')}
+            task_id = self.task['id'] if self.task else None
+        c = self.collector()
+        if c:
+            c.log_typing(dict(snapshot, task_id=task_id, keys=keys,
+                              backspaces=w.get('backspaces'), deletes=w.get('word_deletes'),
+                              chars_final=w.get('chars_final')))
+        return dict(snapshot, task_id=task_id)
+
+    def typing_snapshot(self):
+        with self._lock:
+            return {k: v for k, v in self._typing.items() if not k.startswith('_')}
+
     # ------------------------------------------------------------- surveys --
     def record_survey(self, kind, answers, task_id=None, answer_text='', task_stats=None):
         """Score and store a questionnaire. Returns the computed scores."""
         scores = {}
-        if kind == 'sus':
+        if kind == 'feedback':
+            rating = answers.get('accuracy_rating')
+            if rating is not None:
+                scores['accuracy_rating'] = max(0.0, min(100.0, float(rating)))
+            else:
+                verdict = str(answers.get('verdict') or '').strip().lower()
+                scores['accuracy_rating'] = {'yes': 100.0, 'partly': 50.0, 'no': 0.0}.get(verdict)
+        elif kind == 'sus':
             items = answers.get('sus_items') or []
             if len(items) != SUS_LEN:
                 raise ValueError('SUS needs 10 answers')
@@ -183,7 +246,40 @@ class ResearchBridge:
                     task_accuracy=(success_val - 1.0) * 25.0,     # 1..5 -> 0..100
                     error_count=0, time_sec=task_stats.get('duration_s', 0),
                     clicks=max(1, task_stats.get('searches', 1)), rage_clicks=task_stats.get('rage', 0))
-                scores.update(efficiency=eff, effectiveness=effect)
+                scores.update(efficiency=eff, effectiveness=effect, success=success_val)
+                duration = float(task_stats.get('duration_s') or 0.0 or 0.001)
+                baseline = answers.get('baseline_time_s')
+                metrics = {'efficiency': eff, 'effectiveness': effect, 'success': success_val,
+                           'duration_s': task_stats.get('duration_s'),
+                           'searches': task_stats.get('searches'),
+                           'timed_out': bool(task_stats.get('timed_out')),
+                           'searches_per_min': round(float(task_stats.get('searches') or 0)
+                                                     / max(duration / 60.0, 0.01), 2)}
+                if baseline not in (None, '', 0):
+                    try:
+                        base = float(baseline)
+                    except (TypeError, ValueError):
+                        base = None
+                    if base and base > 0:
+                        scores['baseline_time_s'] = round(base, 1)
+                        scores['time_ratio'] = round(duration / base, 3)
+                        scores['time_saved_pct'] = round(100.0 * (base - duration) / base, 1)
+                        metrics.update(baseline_time_s=round(base, 1),
+                                       time_ratio=scores['time_ratio'],
+                                       time_saved_pct=scores['time_saved_pct'])
+                with self._lock:
+                    typing = {k: v for k, v in self._typing.items() if not k.startswith('_')}
+                if typing.get('keys'):
+                    metrics.update(typing_error_rate=typing['error_rate'],
+                                   typing_keys=typing['keys'],
+                                   typing_backspaces=typing['backspaces'] + typing['deletes'],
+                                   chars_typed=typing['chars_typed'],
+                                   chars_final=typing['chars_final'],
+                                   chars_per_min=typing['chars_per_min'])
+                    scores['typing_error_rate'] = typing['error_rate']
+                    scores['chars_per_min'] = typing['chars_per_min']
+                if c_pre := self.collector():
+                    c_pre.log_task_metrics(task_id, metrics)
         c = self.collector()
         if c:
             c.log_survey(kind, task_id, answers, scores, answer_text)
@@ -194,3 +290,77 @@ class ResearchBridge:
             elif kind == 'sus':
                 self._sus_done = True
         return scores
+
+    # ---------------------------------------------------------- report card --
+    def block_report(self):
+        '''Participant-facing report card for the block in progress.
+
+        Compares what Aura sensed (stress, face, states seen) with what the
+        participant reported (SAM / stress), so the participant can judge whether
+        the app read them correctly.
+        '''
+        c = self.collector()
+        if c is None:
+            return {'available': False, 'reason': 'no recording in progress'}
+        from backend import research as research_mod
+        full = research_mod._read_session_full(c.session_path)
+        ticks, cams = full['tick'], full['camera']
+        searches, surveys = full['search'], full['survey']
+        duration = max([float(t.get('t') or 0.0) for t in ticks] or [0.0])
+        scores = [float(t.get('score') or 0.0) for t in ticks]
+        mean_stress = round(sum(scores) / len(scores), 1) if scores else None
+        tier_s = [0.0, 0.0, 0.0]
+        for i, t in enumerate(ticks):
+            step = (float(ticks[i + 1].get('t') or duration) - float(t.get('t') or 0.0)) \
+                if i + 1 < len(ticks) else 0.0
+            tier_s[int(t.get('tier') or 0)] += max(0.0, step)
+        states = {}
+        for s in searches:
+            key = s.get('state') or 'unknown'
+            states[key] = states.get(key, 0) + 1
+        faces = [x for x in cams if x.get('face')]
+        mean_valence = round(sum(float(x.get('valence') or 0.0) for x in faces) / len(faces), 3) if faces else None
+        mean_arousal = round(sum(float(x.get('arousal') or 0.0) for x in faces) / len(faces), 3) if faces else None
+        coverage = round(len(faces) / len(cams), 3) if cams else 0.0
+        task_surveys = [s for s in surveys if s.get('kind') == 'task']
+        last = (task_surveys[-1].get('answers') or {}) if task_surveys else {}
+        sam_valence = last.get('sam_valence')
+        sam_arousal = last.get('sam_arousal')
+        agreement = {}
+        if sam_arousal is not None and mean_stress is not None:
+            agreement['stress_vs_arousal'] = stress_sam_alignment(mean_stress, sam_arousal)
+        if sam_valence is not None and mean_valence is not None:
+            agreement['face_valence_vs_sam'] = compute_cv_sam_alignment(mean_valence, sam_valence)
+        typing = self.typing_snapshot()
+        cues = []
+        if mean_stress is not None:
+            cues.append('Typing and mouse rhythm: mean stress {:.0f}/100'.format(mean_stress))
+        if faces:
+            cues.append('Camera: face present {:.0f}% of the block'.format(coverage * 100.0))
+        if states:
+            top = max(states.items(), key=lambda kv: kv[1])
+            cues.append('Most sensed state: {} ({} searches)'.format(top[0], top[1]))
+        if typing.get('chars_typed'):
+            cues.append('Your typing: {:.0f} chars/min, {:.1f}% corrections'.format(
+                typing.get('chars_per_min') or 0.0, 100.0 * (typing.get('error_rate') or 0.0)))
+        return {
+            'available': True,
+            'session_id': c.session_id,
+            'block_id': (full['header'] or {}).get('block_id'),
+            'condition': (full['header'] or {}).get('condition'),
+            'pressure': (full['header'] or {}).get('pressure'),
+            'duration_s': round(duration, 1),
+            'mean_stress': mean_stress,
+            'tier_s': [round(x, 1) for x in tier_s],
+            'states': states,
+            'searches': len(searches),
+            'tasks_done': len(self._completed_ids),
+            'camera': {'samples': len(cams), 'coverage': coverage,
+                       'mean_valence': mean_valence, 'mean_arousal': mean_arousal},
+            'self_report': {'sam_valence': sam_valence, 'sam_arousal': sam_arousal,
+                            'sam_dominance': last.get('sam_dominance'),
+                            'success': last.get('success'), 'trust': last.get('trust')},
+            'agreement': agreement,
+            'typing': typing,
+            'cues': cues,
+        }

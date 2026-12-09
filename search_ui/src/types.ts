@@ -237,6 +237,16 @@ export interface AppStatus {
     message: string;
     calibrated: boolean;
     baselines: { cov: number; err: number; kps: number; dwell: number };
+    camera?: {
+      active: boolean;
+      status: 'idle' | 'running' | 'done' | 'insufficient' | 'no_camera';
+      samples: number;
+      needed: number;
+      progress: number;
+      message: string;
+      calibrated: boolean;
+      baselines: { valence: number | null; arousal: number | null; attention: number | null; at: string | null };
+    };
   };
   recording: {
     recording: boolean;
@@ -543,3 +553,63 @@ export interface StudyStatus {
 }
 
 export type ConnectionStatus = 'connecting' | 'live' | 'offline' | 'unauthorized';
+
+export interface StudyBlock {
+  index: number;
+  block_id: string;
+  condition: 'control' | 'intervention' | 'yoked';
+  condition_label: string;
+  pressure: 'calm' | 'pressure';
+  pressure_label: string;
+  task_slot: number;
+  task_id: string;
+  sus: boolean;
+  yoked: boolean;
+  time_limit_s: number | null;
+}
+
+export interface StudyPlan {
+  code: string;
+  cycle: number;
+  order_row: string;
+  form: 'A' | 'B';
+  blocks: StudyBlock[];
+  sus_after: number[];
+  done_block_ids: string[];
+  next: StudyBlock | null;
+  consent_issue: string | null;
+}
+
+export interface StudySessionRow {
+  session_id: string;
+  file: string;
+  pseudonym: string;
+  started: string | null;
+  condition: string | null;
+  pressure: string | null;
+  block_id: string | null;
+  task_set: string | null;
+  order_row: string | null;
+  finalized: boolean;
+  size_kb: number;
+  mtime: number;
+}
+
+export interface BlockReport {
+  available: boolean;
+  reason?: string;
+  block_id?: string | null;
+  condition?: string | null;
+  pressure?: string | null;
+  duration_s?: number;
+  mean_stress?: number | null;
+  tier_s?: number[];
+  states?: Record<string, number>;
+  searches?: number;
+  tasks_done?: number;
+  camera?: { samples: number; coverage: number; mean_valence: number | null; mean_arousal: number | null };
+  self_report?: { sam_valence: number | null; sam_arousal: number | null; sam_dominance: number | null; success: number | null; trust: number | null };
+  agreement?: { stress_vs_arousal?: number; face_valence_vs_sam?: number };
+  typing?: { keys: number; backspaces: number; deletes: number; error_rate: number; chars_typed: number; chars_final: number; chars_per_min: number; corrections_per_100_chars: number };
+  cues?: string[];
+}

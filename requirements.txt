@@ -13,3 +13,11 @@ websockets
 matplotlib
 openpyxl
 pytest
+httpx
+
+# Study 1 camera telemetry (bundled into AuraUI.exe by build_exe.py)
+# OpenCV 5 removed cv2.CascadeClassifier/cv2.data used by the Haar fallback;
+# stay on the 4.x line the vision pipeline is tested against.
+opencv-python>=4.8,<5
+onnxruntime
+numpy

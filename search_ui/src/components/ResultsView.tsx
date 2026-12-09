@@ -21,6 +21,7 @@ import { LayoutCustomizerModal } from './LayoutCustomizerModal';
 import { LayoutFeedbackPopup } from './LayoutFeedbackPopup';
 import { ProposalBar } from './ProposalBar';
 import { ResultsSkeleton } from './SearchResults';
+import { SearchResultsClassic } from './SearchResultsClassic';
 import { WhyLayoutPopover } from './WhyLayoutPopover';
 
 const DEV = new URLSearchParams(window.location.search).get('dev') === '1';
@@ -193,6 +194,32 @@ export function ResultsView({
     const r = await apiPost<{ specs: Record<string, Spec> }>(`/api/search/${data.search_id}/compare`, {});
     setCompare(r.specs);
   };
+
+  // C1 (prompt-only) and the Standard View escape show a plain, browser-like
+  // results page. The generative adaptive layout belongs to the C2/C3 arms only.
+  if (!data.adaptive || standard) {
+    return (
+      <div className="aura-fade-up flex flex-col gap-4">
+        {standard && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="flex items-center gap-2" style={{ color: 'var(--aura-muted)' }}>
+              <LayoutGrid size={15} aria-hidden /> Standard View
+            </span>
+            <button
+              type="button"
+              onClick={toggleStandard}
+              aria-pressed={standard}
+              className="aura-target rounded-lg border text-sm hover:border-[var(--aura-calm)]"
+              style={{ borderColor: 'var(--aura-border-interactive)', background: 'var(--aura-surface)' }}
+            >
+              Back to tailored view
+            </button>
+          </div>
+        )}
+        <SearchResultsClassic data={data} onQuery={onQuery} theme={theme} />
+      </div>
+    );
+  }
 
   const spec = standard ? standardSpec : adapted.spec;
   const a = data.stageA;

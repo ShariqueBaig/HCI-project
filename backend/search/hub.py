@@ -41,6 +41,8 @@ class StateHub:
         self.text = TextWindow(10)
         self.anticipator = Anticipator()
         self.camera = None            # backend.vision.sensor.CameraSensor, created on first enable
+        self.camera_listener = None   # callable(sample, state) -> None, ~1 Hz while recording
+        self._camera_logged_at = 0.0
         self._lock = threading.Lock()
         self._latest = None
         self.version = 0
@@ -139,6 +141,13 @@ class StateHub:
             fused['evidence'] = ['Simulated mood: {} ({:.0f} s left).'.format(
                 sim['state'], sim['remaining_s'])] + fused['evidence']
         vec = self.tracker.update(fused, now)
+        if (self.camera_listener is not None and affect is not None
+                and now - self._camera_logged_at >= 1.0):
+            self._camera_logged_at = now
+            try:
+                self.camera_listener(affect, vec.get('committed_state'))
+            except Exception as e:      # never let telemetry break the ticker
+                print('[Aura Search] camera telemetry failed:', e)
         condition = (live or {}).get('condition')
         yoked_pol = self.current_yoked_policy() if condition == 'yoked' else None
         policy = policy_for(vec['committed_state'], condition, yoked_policy=yoked_pol)

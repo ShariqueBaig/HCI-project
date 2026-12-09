@@ -80,8 +80,8 @@ Run this checklist before the first participant each day:
    python tools/lab_setup.py prepare --code DRYRUN01 --condition intervention --isolate-search --pressure pressure --block-id P-B1 --task-set how-does-caffeine-affect-sleep --order-row 1 --skip-sync-check
    python run.py --lab
    ```
-   1. In Aura UI, complete **Setup** (Consent v4 + 30s calibration or skip calibration for dry-run).
-   2. Open **Lab (`Ctrl+Shift+L`) → Study** → verify all **Pre-Flight Check** pills are green (`Consent: OK`, `Ambient: Isolated ✓`, `P-B1 · 1`) → click **Start Recording**.
+   1. In Aura UI, complete **Setup** (Consent v5 + 30s typing calibration + the optional **Camera check**, or skip both for a dry run).
+   2. Open the **Study** tab, type the participant code, and click **Start B1** — the pre-registered schedule then sets condition, pressure, task, isolate-search and the pinned model in one step (no Lab Console switching).
    3. In **Study Tasks**, click **Start** on the task → type a search query and press Enter → wait for results → click **I'm done** → fill in an answer (`>= 5` chars), all Likert/SAM/NASA-TLX items, and **Submit** → open **Usability questionnaire (SUS)** and submit.
    4. Open **Lab (`Ctrl+Shift+L`) → Study → Stop Recording** → set ratings in **Finish Recorded Session** → click **Save & Finalize**.
    5. In **Lab → Study → Data Integrity & Export**, click **Export CSVs to Folder** and confirm `sessions >= 1`, `ticks > 0`, `searches >= 1`, `tasks >= 2`, `surveys >= 2`, and `SHA-256 Verified ✓`.
@@ -138,13 +138,29 @@ Each participant runs the two pressure blocks of one interface arm consecutively
 
 ---
 
+### 4.3 In-app run console (current build)
+
+The run console replaces the manual eight-control setup for Study 1:
+
+- **Study tab → participant code.** The plan table shows the code's cycle, order row (R1–R6), form (A/B), and six blocks with done / current / locked state. Codes are validated against `backend/study_design.py`; a consent mismatch or out-of-order block is refused with a plain-language message.
+- **Start Bn** applies condition (C1/C2/C3), time pressure, the block's single task id, `--isolate-search`, the pinned `openai/gpt-4.1-nano` model and yoked sync, then starts recording — atomically. If anything fails, the previous settings are restored and no half-started block is left behind.
+- **C3 pre-flight** replays the latest C2 trace for that participant; for R3/R6 (where C3 comes first) it uses the preceding participant's C2 session. With no trace at all, the block refuses to start.
+- **End block & continue** stops and finalizes the session with the facilitator's stress/mood ratings. Blocks **B2, B4 and B6** close an interface arm and require the SUS first; ending is refused until the SUS is submitted.
+- **Report card** — after the block, the participant sees what Aura sensed (time per state, mean stress, camera coverage, top cues, typing speed and error rate) next to their own SAM / stress / trust answers, with agreement scores (stress ↔ SAM arousal, face valence ↔ SAM valence), and answers *Did Aura read you right?* (Yes / Partly / No + note, exported as `kind=feedback`).
+- **Camera check** and **camera-ready** status live in the console too, so a station can be re-checked between participants.
+- **Sessions** lists local sessions with block/condition/finalized state; **Delete** removes one session (typed DELETE confirmation), writes a tombstone to `data/deletions.jsonl`, drops its `.synced` marker and deletes its Firestore document when sync is on. Other sessions and the audit chain are untouched.
+- Manual controls remain under **Lab → Study → Advanced** for Study 0 and debugging; they are not used for Study 1.
+
+**Typing error rate (the "error" measure).** The answer box reports keystroke timing and correction counts to `/api/telemetry/typing` with `surface=answer`. Per task we store `typing_error_rate` (weighted corrections ÷ keystrokes, Backspace 1 / hold-repeat 3 / Ctrl+Backspace 4), `corrections_per_100_chars`, `chars_typed` vs `chars_final`, `chars_per_min` and a 1 Hz window stream. Characters are never stored. This lets the analysis ask whether Aura reduces transcription errors, not just time.
+
 ## 5. Minute-by-Minute Facilitator Protocol
 
 ### Phase A — Onboarding, Consent & Calibration (~5 min)
 1. **Welcome & Confidentiality Briefing (verbatim):**
    > *"Thank you for participating. Today you will complete short information-search tasks using Aura Search. For each task you will search in your own words, read the summarized results and sources, and write a brief answer. Sometimes the search page may keep a standard format and sometimes it may offer a simpler or more detailed layout. You are always free to accept, dismiss, undo, or click **Standard view** at the top of results at any time. Your keystrokes and mouse movements are recorded only as anonymous timing rates—never the actual letters or passwords you type. Do you have any questions before we review the consent screen?"*
-2. **Consent v4:** In Aura UI (**Setup wizard** or **Wellness → Setup & Privacy**), enter the assigned participant code (e.g., `P01`). Let the participant choose whether raw query text may be stored (unchecking stores salted hashes only) and click **I Consent · Continue**.
+2. **Consent v5:** In Aura UI (**Setup wizard** or **Wellness → Setup & Privacy**), enter the assigned participant code (e.g., `P01`). Let the participant choose whether raw query text may be stored (unchecking stores salted hashes only) and click **I Consent · Continue**.
 3. **30-Second Rhythm Calibration:** Guide the participant through the interactive typing calibration prompt in Aura UI so `StressEngine` records personal baseline keystroke speed, dwell time, flight CoV, and error rate.
+3b. **Camera check (optional, ~20 s):** switch the camera on and click **Start camera check**; the panel coaches face found / lighting / framing / hold still, then saves a neutral baseline. No images are stored — only numeric face features, covered by consent v5. If the participant declines, skip it: face telemetry stays off and the other signals still drive fusion.
 4. **Unrecorded Warm-up Search (1 min):** Have the participant run one quick practice query (e.g., `"why is the sky blue"`) while recording is **OFF**, pointing out source citation chips, the **Standard view** escape button, and the layout proposal bar.
 
 ### Phase B — Pre-Block Facilitator Configuration (~30 s per block)
@@ -256,8 +272,10 @@ At the close of every lab day:
 - **`ticks.csv`** (3 Hz telemetry samples): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `t`, `score`, `tier`, `label`, `brightness`, `breathing`, `simulated`, plus 9 numeric keyboard/mouse features.
 - **`searches.csv`** (one row per search execution): `session_id`, `pseudonym`, `condition`, `ambient_enabled`, `pressure`, `block_id`, `order_row`, `t`, `search_id`, `task_id`, `query` (or `query_hash` / `query_words`), `adaptive`, `policy`, `state`, `confidence`, `stress`, `camera`, `camera_valence`, `camera_arousal`, `reformulation`, `query_uncertain`, `provider`, `source_domains`, `n_sources`, `n_claims`, `claims_shown`, `n_claims_shown`, `widgets`, `topology`, `layout_source`, `model_facts`, `model_layout`, `ungrounded_removed`, `evaluative_cells`, `ms_retrieval`, `ms_stageA`, `ms_stageB`, `ms_total`, `typing_kps`, `typing_error_rate`, `typing_mean_dwell`, `typing_mean_flight`, `typing_std_flight`.
 - **`search_events.csv`** (proposals, agency & friction events): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `order_row`, `t`, `kind` (`proposal`, `accept`, `dismiss`, `undo`, `expired`, `counterfactual`, `superseded`, `standard_view`, `adapted_view`, `source_open`, `backtrack`, `followup`, `clarifier`, `facet`, `rage_click`, `hesitation`, `scroll_thrash`, `hover_abandon`, `camera_on`, `camera_off`, `task_timeout`, `mood_sim_start`, `mood_sim_stop`), `search_id`, `target`, `from`, `latency_s`, `reason`.
-- **`tasks.csv`** (task lifecycle): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `event` (`start`, `end`, `abandon`), `task_id`, `task`, `duration_s`, `searches`, `timed_out`.
-- **`surveys.csv`** (post-task & block-end SUS): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `kind` (`task` or `sus`), `task_id`, `completed`, `sam_valence`, `sam_arousal`, `sam_dominance`, `tlx_mental`, `tlx_physical`, `tlx_temporal`, `tlx_performance`, `tlx_effort`, `tlx_frustration`, `personalization`, `control`, `trust`, `success`, `raw_tlx`, `sus_items`, `sus`, `efficiency`, `effectiveness`, `answer_text`.
+- **`tasks.csv`** (task lifecycle): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `event` (`start`, `end`, `abandon`, `metrics`), `task_id`, `task`, `duration_s`, `searches`, `timed_out`, `efficiency`, `effectiveness`, `success`, `baseline_time_s`, `time_ratio`, `time_saved_pct`, `searches_per_min`, `typing_error_rate`, `typing_keys`, `typing_backspaces`, `chars_typed`, `chars_final`, `chars_per_min`. `event=metrics` carries the post-task outcome row (efficiency and the no-app baseline ratio).
+- **`camera.csv`** (1 Hz face samples while the camera is on): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `order_row`, `t`, `face`, `face_count`, `dominant`, `engine_state`, `valence`, `arousal`, `attention`, `cognitive_load`, `confidence`, `detector_confidence`, `volatility`, `head_pitch`, `latency_ms`. Numeric only — never frames or templates.
+- **`typing.csv`** (answer-box typing windows, ~1 Hz): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `order_row`, `t`, `task_id`, `surface`, `keys`, `backspaces`, `deletes`, `error_rate`, `chars_typed`, `chars_final`, `chars_per_min`, `corrections_per_100_chars`, `keys_per_second`.
+- **`surveys.csv`** (post-task, block-end SUS and report-card feedback): `session_id`, `pseudonym`, `condition`, `pressure`, `block_id`, `task_set`, `order_row`, `t`, `kind` (`task`, `sus` or `feedback`), `task_id`, `completed`, `sam_valence`, `sam_arousal`, `sam_dominance`, `tlx_mental`, `tlx_physical`, `tlx_temporal`, `tlx_performance`, `tlx_effort`, `tlx_frustration`, `personalization`, `control`, `trust`, `success`, `raw_tlx`, `sus_items`, `sus`, `efficiency`, `effectiveness`, `answer_text`, `baseline_time_s`, `guess_state`, `felt_state`, `accuracy_rating`.
 - **`export_manifest.json`**: Export summary, `all_chains_ok`, counts per table, and privacy attestation.
 
 ### 9.3 Pre-Specified Exclusions & Analysis Pipeline

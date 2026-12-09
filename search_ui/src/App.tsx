@@ -9,6 +9,7 @@ import { ResultsView } from './components/ResultsView';
 import { ResultsSkeleton, type SearchLoadingStage } from './components/SearchResults';
 import { SessionWrapUpModal } from './components/SessionWrapUpModal';
 import { StudyPanel } from './components/study/StudyPanel';
+import { StudyRunConsole } from './components/study/StudyRunConsole';
 import { ThemeMenu } from './components/ThemePicker';
 import { UnifiedBreathing } from './components/UnifiedBreathing';
 import { ViewModeMenu } from './components/ViewModeMenu';
@@ -31,7 +32,7 @@ import type {
   ViewPolicyName,
 } from './types';
 
-type NavTab = 'search' | 'wellness';
+type NavTab = 'search' | 'study' | 'wellness';
 
 const URL_PARAMS = new URLSearchParams(window.location.search);
 const SIM_MOODS: HciState[] = ['focused', 'overwhelmed', 'fatigued', 'energized', 'disoriented'];
@@ -73,6 +74,9 @@ export default function App() {
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // True while a plain (non-adaptive) results page or the Standard View escape
+  // is on screen — that page carries its own browser chrome + address bar.
+  const classicSerp = Boolean(result && (!result.adaptive || standardViewActive));
   const blinded = Boolean(app?.study.blinded);
   const labUnlocked = Boolean(app?.study.lab_unlocked);
   const isControl = (app?.study.condition ?? live?.condition) === 'control';
@@ -408,6 +412,7 @@ export default function App() {
           <nav className="flex gap-1" aria-label="Main navigation">
             {([
               ['search', 'Search'],
+              ['study', 'Study'],
               ['wellness', 'Wellness'],
             ] as const).map(([id, label]) => (
               <button
@@ -527,7 +532,9 @@ export default function App() {
 
         {tab === 'search' ? (
           <div key="tab-search" className="aura-fade-up flex flex-col gap-5">
-            <div className="relative">
+            <div className={`relative ${classicSerp ? 'hidden' : ''}`}>
+              {/* On the browser-like control page the SERP's own address bar is the
+                  search box; showing this one too duplicated it. */}
               <form
                 className="flex gap-2"
                 onSubmit={(e) => {
@@ -617,6 +624,7 @@ export default function App() {
               recording={Boolean(live?.recording)}
               studyKey={`${app?.study.pressure ?? ''}|${app?.study.task_set ?? ''}|${app?.study.block_id ?? ''}`}
               onTaskStart={() => {
+                setTab('search');
                 setLocalOverride('');
                 setStandardViewActive(false);
                 setResult(null);
@@ -759,6 +767,23 @@ export default function App() {
                 />
               )
             )}
+          </div>
+        ) : tab === 'study' ? (
+          <div key="tab-study" className="aura-fade-up">
+            <StudyRunConsole
+              app={app}
+              recording={Boolean(live?.recording)}
+              onRefresh={() => void refreshNow()}
+              onTaskStart={() => {
+                setTab('search');
+                setLocalOverride('');
+                setStandardViewActive(false);
+                setResult(null);
+                setPartialStageA(null);
+                setQuery('');
+                inputRef.current?.focus();
+              }}
+            />
           </div>
         ) : (
           <div key="tab-wellness" className="aura-fade-up">

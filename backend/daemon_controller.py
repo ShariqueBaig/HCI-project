@@ -633,7 +633,107 @@ class AuraController:
                 'kps': self.settings.get('baseline_kps', 0.0),
                 'dwell': self.settings.get('baseline_dwell', 0.0),
             },
+            'camera': self._camera_calibration_locked(),
         }
+
+    # ------------------------------------------------ camera calibration ---
+
+    CAMERA_CALIB_SAMPLES = 30
+
+    def start_camera_calibration(self):
+        """Neutral-face baseline capture with live coaching (no images stored)."""
+        with self._lock:
+            self._cam_calib = {'active': True, 'status': 'running', 'samples': [],
+                               'started': time.time(),
+                               'message': 'Sit facing the camera and relax your face.'}
+        return self.camera_calibration_status()
+
+    def cancel_camera_calibration(self):
+        with self._lock:
+            self._cam_calib = {'active': False, 'status': 'idle', 'samples': [],
+                               'started': None, 'message': ''}
+        return self.camera_calibration_status()
+
+    def ingest_camera_calibration(self, sample):
+        """Feed one camera sample; returns the coaching status."""
+        s = dict(sample or {})
+        with self._lock:
+            st = getattr(self, '_cam_calib', None)
+            if not st or not st.get('active'):
+                return self.camera_calibration_status()
+            face = bool(s.get('face'))
+            conf = float(s.get('detector_confidence') or s.get('confidence') or 0.0)
+            pitch = abs(float(s.get('head_pitch') or 0.0))
+            if not face:
+                st['message'] = 'No face detected \u2014 centre your face in the frame.'
+            elif conf and conf < 0.5:
+                st['message'] = 'Move a little closer to the camera, please.'
+            elif pitch > 20:
+                st['message'] = 'Face the camera straight on.'
+            else:
+                st['samples'].append((float(s.get('valence') or 0.0),
+                                      float(s.get('arousal') or 0.0),
+                                      float(s.get('attention') or 0.0)))
+                st['message'] = 'Good \u2014 hold still ({} of {}).'.format(
+                    len(st['samples']), self.CAMERA_CALIB_SAMPLES)
+            if len(st['samples']) >= self.CAMERA_CALIB_SAMPLES:
+                vals = st['samples']
+                self.settings.update({
+                    'camera_calibrated': 1,
+                    'camera_baseline_valence': round(sum(v for v, _a, _t in vals) / len(vals), 4),
+                    'camera_baseline_arousal': round(sum(a for _v, a, _t in vals) / len(vals), 4),
+                    'camera_baseline_attention': round(sum(t for _v, _a, t in vals) / len(vals), 4),
+                    'camera_calibrated_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                })
+                st.update({'active': False, 'status': 'done',
+                           'message': 'Camera baseline saved.'})
+        return self.camera_calibration_status()
+
+    def finish_camera_calibration(self):
+        '''End capture early: keep the samples if there are enough, else retry.'''
+        with self._lock:
+            st = getattr(self, '_cam_calib', None)
+            if not st or not st.get('active'):
+                return self.camera_calibration_status()
+            vals = st.get('samples') or []
+            if len(vals) >= 10:
+                self.settings.update({
+                    'camera_calibrated': 1,
+                    'camera_baseline_valence': round(sum(v for v, _a, _t in vals) / len(vals), 4),
+                    'camera_baseline_arousal': round(sum(a for _v, a, _t in vals) / len(vals), 4),
+                    'camera_baseline_attention': round(sum(t for _v, _a, t in vals) / len(vals), 4),
+                    'camera_calibrated_at': time.strftime('%Y-%m-%dT%H:%M:%S'),
+                })
+                st.update({'active': False, 'status': 'done',
+                           'message': 'Camera baseline saved ({} samples).'.format(len(vals))})
+            else:
+                st.update({'active': False, 'status': 'insufficient',
+                           'message': 'Too few clear face samples - switch the camera on and try again.'})
+        return self.camera_calibration_status()
+
+    def _camera_calibration_locked(self):
+        """Camera baseline status. Caller already holds self._lock."""
+        st = getattr(self, '_cam_calib', None) or {}
+        n = len(st.get('samples') or [])
+        return {
+            'active': bool(st.get('active')),
+            'status': st.get('status') or ('done' if self.settings.get('camera_calibrated') else 'idle'),
+            'samples': n,
+            'needed': self.CAMERA_CALIB_SAMPLES,
+            'progress': round(min(1.0, n / float(self.CAMERA_CALIB_SAMPLES)), 3),
+            'message': st.get('message') or '',
+            'calibrated': bool(self.settings.get('camera_calibrated')),
+            'baselines': {
+                'valence': self.settings.get('camera_baseline_valence'),
+                'arousal': self.settings.get('camera_baseline_arousal'),
+                'attention': self.settings.get('camera_baseline_attention'),
+                'at': self.settings.get('camera_calibrated_at'),
+            },
+        }
+
+    def camera_calibration_status(self):
+        with self._lock:
+            return self._camera_calibration_locked()
 
     # ---------------------------------------------------- nudges & chat ------
 
@@ -821,6 +921,10 @@ class AuraController:
                     'order_row': (self.settings.get('study_order_row') or '').strip(),
                     'pinned_model': (self.settings.get('study_pin_model') or '').strip(),
                     'model_mode': self.engine.model_mode,
+                    'camera_calibrated': bool(self.settings.get('camera_calibrated')),
+                    'camera_baseline_valence': self.settings.get('camera_baseline_valence'),
+                    'camera_baseline_arousal': self.settings.get('camera_baseline_arousal'),
+                    'camera_baseline_attention': self.settings.get('camera_baseline_attention'),
                 },
             )
             # Automatically enforce participant blinding when a recording begins
