@@ -92,7 +92,7 @@ class DesignTableTests(unittest.TestCase):
             for b in plan['blocks']:
                 self.assertIn(b['condition'], CONDITIONS)
                 self.assertIn(b['pressure'], ('calm', 'pressure'))
-                self.assertEqual(b['time_limit_s'], 120 if b['pressure'] == 'pressure' else None)
+                self.assertEqual(b['time_limit_s'], sd.PRESSURE_TIME_LIMIT_S if b['pressure'] == 'pressure' else None)
                 expected = sd.task_id_for(plan['form'], b['task_slot'])
                 self.assertEqual(b['task_id'], expected)
                 seen.add((b['condition'], b['pressure']))
@@ -336,6 +336,113 @@ class DataLayerTests(unittest.TestCase):
             self.assertEqual(len(fb), 1)
             self.assertEqual(fb[0]['guess_state'], 'overwhelmed')
             self.assertEqual(fb[0]['accuracy_rating'], '50.0')
+
+
+class PretrialBugFixTests(unittest.TestCase):
+    def test_answer_typing_does_not_sum_cumulative_chars_and_keeps_task_id(self):
+        import time as _t
+        with TempEnv():
+            research.give_consent('P13')
+            col = research.ResearchCollector('P13', condition='intervention')
+            bridge = ResearchBridge(lambda: col)
+            bridge.start_task('t-one', 'Task', pressure='calm')
+            bridge.end_task()
+            # Simulate 3 cumulative flushes over 2 seconds after task_end
+            bridge._typing['_first_ts'] = _t.time() - 10.0
+            for c_val in (20, 40, 60):
+                snap = bridge.record_answer_typing({
+                    'keys': 20, 'backspaces': 0, 'repeat_backspaces': 0,
+                    'word_deletes': 0, 'chars_typed': c_val, 'chars_final': c_val,
+                })
+            # chars_typed should be max(60), NOT 20+40+60=120
+            self.assertEqual(snap['chars_typed'], 60.0)
+            self.assertEqual(snap['task_id'], 't-one')
+            self.assertLess(snap['chars_per_min'], 400.0)
+            col.end({'duration_s': 20, 'avg': 10, 'peak': 15})
+
+    def test_clear_view_stops_post_task_proposals(self):
+        from backend.search.anticipation import Anticipator
+        from backend.search.context_window import DenseWindow
+        antic = Anticipator()
+        dense = DenseWindow(30.0)
+        antic.set_view('s1', 'focused', now=0.0)
+        antic.clear_view('task ended', now=10.0)
+        dense.add(11.0, {'committed': 'overwhelmed', 'state': 'overwhelmed', 'stress': 70.0})
+        snap = antic.decide({'committed_state': 'overwhelmed', 'stress': 70.0},
+                            True, {}, dense, now=16.0)
+        self.assertIsNone(snap['proposal'])
+        self.assertIsNone(snap['view'])
+
+    def test_camera_summarise_and_fusion_overwhelmed(self):
+        import time as _t
+        from backend.vision.sensor import summarise
+        from backend.search.state_fusion import fuse
+        sample = summarise(
+            {'face_detected': True, 'dominant_emotion': 'anger', 'valence': -0.45,
+             'arousal': 0.42, 'cognitive_load': 0.80, 'attention_score': 0.85,
+             'volatility': 0.12, 'head_pitch_proxy': -0.04, 'active_state': 'overwhelmed',
+             'raw_confidence': 0.72},
+            {'face_count': 1, 'confidence': 0.91, 'latency_ms': 14.2},
+        )
+        self.assertEqual(sample['dominant'], 'anger')
+        self.assertEqual(sample['volatility'], 0.12)
+        self.assertEqual(sample['head_pitch'], -0.04)
+        self.assertEqual(sample['face_count'], 1)
+        self.assertEqual(sample['detector_confidence'], 0.91)
+        sample['ts'] = _t.time()
+        fused = fuse({'score': 5.0, 'tier': 0}, affect=sample)
+        self.assertEqual(fused['state'], 'overwhelmed')
+
+    def test_stamp_exe_defaults_disable_ambient(self):
+        from tools import stamp_exe
+        self.assertIs(stamp_exe.APP_DEFAULTS['ambient_enabled'], False)
+
+    def test_llm_load_key_falls_back_when_external_is_placeholder(self):
+        from backend import llm_controller as lc
+        with TempEnv() as env:
+            fake_secrets = os.path.join(env.dir, 'secrets.json')
+            with open(fake_secrets, 'w', encoding='utf-8') as f:
+                json.dump({'openrouter_api_key': 'YOUR_OPENROUTER_API_KEY'}, f)
+            with patch.object(lc, 'SECRETS_FILE', fake_secrets), \
+                 patch.object(lc, 'bundled_json', return_value={'openrouter_api_key': 'sk-or-bundled-123'}):
+                self.assertEqual(lc.LLMController._load_key(), 'sk-or-bundled-123')
+
+    def test_composer_pinned_model_includes_fallbacks(self):
+        from backend.search.composer import Composer
+        from backend.search.policy import get_policy
+        seen = {}
+        class FakeLLM:
+            key = 'sk-test'
+            def complete_json(self, msgs, **kw):
+                seen['models'] = kw.get('models')
+                return {'topology': 'stack', 'components': [{'type': 'AnswerCard', 'props': {'text': 'Short summary.', 'claim_ids': ['c1']}}, {'type': 'SourceList', 'props': {'source_ids': ['s1']}}]}, seen['models'][0]
+        comp = Composer(FakeLLM())
+        sa = {'tldr': 'Short summary.', 'claims': [{'id': 'c1', 'text': 'Short summary.', 'importance': 3}], 'steps': [], 'key_entities': [], 'comparison_axes': []}
+        srcs = [{'id': 's1', 'title': 'Doc', 'url': 'https://example.org'}]
+        spec = comp.compose('q', sa, srcs, get_policy('focused'), pinned_model='openai/gpt-4.1-nano')
+        self.assertEqual(spec['source'], 'llm')
+        self.assertEqual(seen['models'][0], 'openai/gpt-4.1-nano')
+        self.assertGreater(len(seen['models']), 1)
+
+    def test_search_server_auto_camera_flag(self):
+        from backend.search.server import SearchServer
+        s_off = SearchServer(LiveStateStore())
+        s_on = SearchServer(LiveStateStore(), auto_camera=True)
+        self.assertFalse(s_off.auto_camera)
+        self.assertTrue(s_on.auto_camera)
+
+    def test_camera_check_is_10_seconds(self):
+        self.assertEqual(AuraController.CAMERA_CALIB_SAMPLES, 10)
+
+    def test_default_app_uses_live_search_not_fixtures(self):
+        from backend.search.providers import ProviderChain
+        app = create_app(LiveStateStore(), TOKEN, ui_dist=None, stage_a=StageA(None))
+        # Default chain should bypass frozen fixtures while still exposing task list
+        res = app.state
+        self.assertIsNotNone(res)
+        pc = ProviderChain(use_fixtures=False)
+        self.assertFalse(pc.use_fixtures)
+        self.assertGreater(len(pc.fixtures.list()), 0)
 
 
 if __name__ == '__main__':

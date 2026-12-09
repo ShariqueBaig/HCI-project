@@ -623,6 +623,7 @@ export default function App() {
             <StudyPanel
               recording={Boolean(live?.recording)}
               studyKey={`${app?.study.pressure ?? ''}|${app?.study.task_set ?? ''}|${app?.study.block_id ?? ''}`}
+              onOpenStudy={() => setTab('study')}
               onTaskStart={() => {
                 setTab('search');
                 setLocalOverride('');

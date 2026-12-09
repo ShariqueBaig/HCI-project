@@ -33,7 +33,7 @@ SUSTAIN_S = 4.0
 STRUGGLE_THRESHOLD = 2
 PROPOSAL_GAP_S = 45.0          # min gap before a follow-up offer (continuous mode)
 DISMISS_SUPPRESS_S = 18.0
-PROPOSAL_TTL_S = 45.0
+PROPOSAL_TTL_S = 90.0
 MAX_LOG = 500
 
 OFFER_TEXT = {
@@ -65,6 +65,15 @@ class Anticipator:
                          'reformulation': bool(reformulation), 'override': False,
                          'dismissed': set(), 'suppress_until': 0.0, 'last_offer': 0.0,
                          'offers': 0, 'accepted': [], 'counterfactual_logged': set()}
+            self.proposal, self.ack = None, None
+
+    def clear_view(self, reason='task ended', now=None):
+        """Clear the active search view and supersede any open proposal (e.g. on task end)."""
+        now = now if now is not None else time.time()
+        with self._lock:
+            if self.proposal:
+                self._log(now, 'superseded', self.proposal['target'], reason)
+            self.view = None
             self.proposal, self.ack = None, None
 
     def user_choice(self, search_id, policy, now=None):

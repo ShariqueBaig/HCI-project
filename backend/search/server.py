@@ -252,7 +252,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     hub.camera_listener = research.record_camera_sample
     if chain is None:
         from backend.search.providers import ProviderChain
-        chain = ProviderChain()
+        chain = ProviderChain(use_fixtures=False)
     if stage_a is None:
         from backend.llm_controller import LLMController
         from backend.search.synthesis import StageA
@@ -754,10 +754,11 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
                             seen.add(fid)
                 if filtered:
                     tasks = filtered
+            from backend.study_design import PRESSURE_TIME_LIMIT_S
             st['pressure'] = controller.settings.get('study_pressure', 'calm')
             st['block_id'] = controller.settings.get('study_block_id', '')
             st['task_set'] = ts
-            st['time_limit_s'] = 120 if st['pressure'] == 'pressure' else None
+            st['time_limit_s'] = PRESSURE_TIME_LIMIT_S if st['pressure'] == 'pressure' else None
         else:
             st['pressure'] = 'calm'
             st['block_id'] = ''
@@ -773,10 +774,11 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         fx = chain.fixtures.by_id(body.task_id)
         if not fx or not fx.get('task'):
             raise HTTPException(status_code=404, detail='unknown study task')
+        from backend.study_design import PRESSURE_TIME_LIMIT_S
         pressure = controller.settings.get('study_pressure', 'calm') if controller else 'calm'
         block_id = controller.settings.get('study_block_id', '') if controller else ''
         task_set = (controller.settings.get('study_task_set', '') if controller else '') or fx.get('task_set', '')
-        limit = 120 if pressure == 'pressure' else None
+        limit = PRESSURE_TIME_LIMIT_S if pressure == 'pressure' else None
         return research.start_task(fx['id'], fx['task'], pressure=pressure,
                                    block_id=block_id, task_set=task_set, time_limit_s=limit)
 
@@ -811,6 +813,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         t = research.end_task()
         if not t:
             raise HTTPException(status_code=409, detail='no task is running')
+        hub.anticipator.clear_view('task ended')
         last_task.clear()
         last_task.update(t)
         return {'task': t}
@@ -941,6 +944,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
             for k, v in before.items():
                 controller.settings[k] = v
             raise HTTPException(status_code=409, detail=str(e))
+        hub.anticipator.clear_view('new block')
         hub.tick()
         return {'plan': plan, 'block': block, 'recording': recording, 'yoked': yoked}
 
@@ -958,6 +962,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
                                 detail='This block closes an interface arm - submit the SUS questionnaire first.')
         if research.active_task_id():
             research.end_task()
+        hub.anticipator.clear_view('block ended')
         report = research.block_report()
         if controller is None:
             return {'block': block, 'state': 'idle', 'report': report}
@@ -1195,6 +1200,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
     def app_rec_finalize(body: RecordingFinalize):
         if research.active_task_id() is not None:
             research.abandon_task()
+        hub.anticipator.clear_view('recording finalized')
         last_task.clear()
         return controller.finalize_recording(**body.model_dump())
 
@@ -1335,12 +1341,13 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
 class SearchServer:
     """Runs uvicorn in a daemon thread; stop() asks it to exit cleanly."""
 
-    def __init__(self, store, port=DEFAULT_PORT, token=None, ui_dist=None, get_collector=None, controller=None):
+    def __init__(self, store, port=DEFAULT_PORT, token=None, ui_dist=None, get_collector=None, controller=None, auto_camera=False):
         self.store = store
         if get_collector is None and controller is not None:
             get_collector = lambda: controller._collector
         self.get_collector = get_collector
         self.controller = controller
+        self.auto_camera = bool(auto_camera)
         self.port = port
         self.token = token or secrets.token_urlsafe(24)
         self.ui_dist = ui_dist if ui_dist is not None else find_ui_dist()
@@ -1379,6 +1386,18 @@ class SearchServer:
                          research=ResearchBridge(self.get_collector),
                          controller=self.controller)
         self.hub = app.state.hub.start()
+        if self.auto_camera:
+            def _boot_camera():
+                try:
+                    from backend.vision.sensor import CameraSensor, vision_available
+                    ok, _ = vision_available()
+                    if ok and self.hub.camera is None:
+                        self.hub.camera = CameraSensor()
+                    if self.hub.camera is not None and not self.hub.camera.active:
+                        self.hub.camera.start()
+                except Exception as e:
+                    print('[Aura v2] auto camera skipped:', e)
+            threading.Thread(target=_boot_camera, name='aura-auto-camera', daemon=True).start()
         if self.controller is not None:
             self.controller.search_server = self
         config = uvicorn.Config(app, host=HOST, port=self.port, log_level='warning',

@@ -69,6 +69,7 @@ APP_DEFAULTS = {
     'baseline_cov': 0.0,
     'baseline_err': 0.0,
     'is_calibrated': 0,
+    'ambient_enabled': False,
     'participant_code': '',
 }
 

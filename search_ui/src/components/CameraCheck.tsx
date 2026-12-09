@@ -42,7 +42,7 @@ export function CameraCheck({ onRefresh }: { onRefresh?: () => void }) {
       } catch {
         /* camera switched off */
       }
-    }, 1200);
+    }, 1000);
     return () => window.clearInterval(t);
   }, [st?.active]);
 

@@ -1,0 +1,13 @@
+{
+  "built_at": "2026-12-09T21:14:42",
+  "size_mb": 404.2,
+  "sha256": "04b4e00ff22b70a1e153070ec2a0b00e062d595f939eb42858e001f4a71b7031",
+  "models": [
+    "enet_b0_8_best_vgaf.onnx",
+    "face_detection_yunet_2023mar.onnx"
+  ],
+  "vision_bundled": true,
+  "camera_default_on": true,
+  "secrets_bundled": true,
+  "search_ui": true
+}

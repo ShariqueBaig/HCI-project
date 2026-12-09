@@ -35,7 +35,7 @@ class ResearchBridge:
     def _empty_typing():
         return {'keys': 0.0, 'backspaces': 0.0, 'deletes': 0.0, 'error_rate': 0.0,
                 'chars_typed': 0.0, 'chars_final': 0.0, 'chars_per_min': 0.0,
-                'corrections_per_100_chars': 0.0}
+                'corrections_per_100_chars': 0.0, '_first_ts': None, '_last_ts': None}
 
     def _sync_session_locked(self, c):
         if c is not self._session_collector:
@@ -192,21 +192,31 @@ class ResearchBridge:
         weighted = (float(w.get('backspaces') or 0)
                     + 3.0 * float(w.get('repeat_backspaces') or 0)
                     + 4.0 * float(w.get('word_deletes') or 0))
+        now = time.time()
         with self._lock:
             t = self._typing
+            t['_first_ts'] = t['_first_ts'] or now
+            t['_last_ts'] = now
             t['keys'] += keys
             t['backspaces'] += float(w.get('backspaces') or 0)
             t['deletes'] += float(w.get('word_deletes') or 0)
             t['_weighted'] = t.get('_weighted', 0.0) + weighted
-            t['chars_typed'] += float(w.get('chars_typed') or 0)
+            # Frontend sends cumulative typedRef.current, so take max rather than summing snapshots
+            t['chars_typed'] = max(t['chars_typed'], float(w.get('chars_typed') or 0))
             t['chars_final'] = float(w.get('chars_final') or 0)
-            elapsed_min = max(0.05, (time.time() - self.task['started']) / 60.0) if self.task else 1.0
+            span_s = t['_last_ts'] - t['_first_ts']
+            if span_s >= 1.0:
+                elapsed_min = span_s / 60.0
+            elif self.task:
+                elapsed_min = max(0.05, (now - self.task['started']) / 60.0)
+            else:
+                elapsed_min = 0.05
             t['error_rate'] = round(min(1.0, t['_weighted'] / max(t['keys'], 1.0)), 4)
             t['chars_per_min'] = round(t['chars_typed'] / elapsed_min, 1)
             t['corrections_per_100_chars'] = round(
                 100.0 * (t['backspaces'] + t['deletes']) / max(t['chars_typed'], 1.0), 2)
             snapshot = {k: v for k, v in t.items() if not k.startswith('_')}
-            task_id = self.task['id'] if self.task else None
+            task_id = self.task['id'] if self.task else (self._last_ended['id'] if self._last_ended else None)
         c = self.collector()
         if c:
             c.log_typing(dict(snapshot, task_id=task_id, keys=keys,

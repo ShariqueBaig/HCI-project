@@ -39,13 +39,16 @@ DEFAULT_MODELS = [
 
 
 def _load_models():
-    try:
-        with open(SECRETS_FILE, encoding='utf-8') as f:
-            custom = json.load(f).get('openrouter_models')
-        if isinstance(custom, list) and all(isinstance(m, str) and m for m in custom) and custom:
-            return custom
-    except Exception:
-        pass
+    for loader in (
+        lambda: json.load(open(SECRETS_FILE, encoding='utf-8')).get('openrouter_models'),
+        lambda: bundled_json('secrets.json').get('openrouter_models'),
+    ):
+        try:
+            custom = loader()
+            if isinstance(custom, list) and all(isinstance(m, str) and m for m in custom) and custom:
+                return custom
+        except Exception:
+            pass
     return list(DEFAULT_MODELS)
 
 
@@ -84,11 +87,19 @@ class LLMController:
         key = ''
         try:
             with open(SECRETS_FILE, encoding='utf-8') as f:
-                key = json.load(f).get('openrouter_api_key', '')
+                raw = (json.load(f).get('openrouter_api_key') or '').strip()
+                if raw and not raw.startswith('YOUR_'):
+                    key = raw
         except Exception:
             pass
         if not key:
-            key = (bundled_json('aura_defaults.json').get('openrouter_api_key') or '')
+            raw = (bundled_json('secrets.json').get('openrouter_api_key') or '').strip()
+            if raw and not raw.startswith('YOUR_'):
+                key = raw
+        if not key:
+            raw = (bundled_json('aura_defaults.json').get('openrouter_api_key') or '').strip()
+            if raw and not raw.startswith('YOUR_'):
+                key = raw
         key = (key or os.environ.get('OPENROUTER_API_KEY', '')).strip()
         return '' if key.startswith('YOUR_') else key
 

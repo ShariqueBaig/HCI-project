@@ -24,7 +24,7 @@ function playSoftChime() {
   }
 }
 
-export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: boolean; studyKey?: string; onTaskStart: () => void }) {
+export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { recording: boolean; studyKey?: string; onTaskStart: () => void; onOpenStudy?: () => void }) {
   const [st, setSt] = useState<StudyStatus | null>(null);
   const [pendingSurvey, setPendingSurvey] = useState<(StudyTask & { duration_s: number }) | null>(null);
   const [surveyOpen, setSurveyOpen] = useState(false);
@@ -115,7 +115,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
   };
 
   const displaySec = remaining !== null ? remaining : elapsed;
-  const urgent = remaining !== null && remaining <= 30;
+  const urgent = remaining !== null && limit !== null && remaining <= Math.min(20, Math.ceil(limit * 0.33));
 
   return (
     <section
@@ -129,7 +129,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
           <span>Study Tasks</span>
           {st.pressure === 'pressure' && (
             <span className="rounded-full px-2 py-0.5 text-[11px] font-medium" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-mild)' }}>
-              2-min timed
+              {st.time_limit_s ? `${st.time_limit_s}s timed` : 'Timed'}
             </span>
           )}
         </h2>
@@ -231,6 +231,22 @@ export function StudyPanel({ recording, studyKey, onTaskStart }: { recording: bo
               Usability questionnaire (SUS)
             </button>
           </div>
+        </div>
+      )}
+      {!t && recording && !pendingSurvey && onOpenStudy && st.tasks.every((f) => completedIds.includes(f.id) || (st.completed_task_ids?.includes(f.id) ?? false)) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--aura-calm)', background: 'var(--aura-accent-soft)' }}>
+          <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--aura-calm)' }}>
+            <Check size={13} aria-hidden />
+            Block task completed — return to Study Console to finalize &amp; start the next block.
+          </span>
+          <button
+            type="button"
+            onClick={onOpenStudy}
+            className="rounded-lg px-3 py-1 font-medium"
+            style={{ background: 'var(--aura-calm)', color: 'var(--aura-bg)' }}
+          >
+            Finish block &amp; continue
+          </button>
         </div>
       )}
       {pendingSurvey && !surveyOpen && (

@@ -48,6 +48,7 @@ class AuraV2App:
             port=port,
             get_collector=lambda: self.controller._collector,
             controller=self.controller,
+            auto_camera=True,
         )
         self.open_on_start = open_on_start
         self.start_lab = start_lab

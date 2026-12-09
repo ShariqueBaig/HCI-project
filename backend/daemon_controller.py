@@ -638,7 +638,7 @@ class AuraController:
 
     # ------------------------------------------------ camera calibration ---
 
-    CAMERA_CALIB_SAMPLES = 30
+    CAMERA_CALIB_SAMPLES = 10
 
     def start_camera_calibration(self):
         """Neutral-face baseline capture with live coaching (no images stored)."""
@@ -696,7 +696,7 @@ class AuraController:
             if not st or not st.get('active'):
                 return self.camera_calibration_status()
             vals = st.get('samples') or []
-            if len(vals) >= 10:
+            if len(vals) >= 5:
                 self.settings.update({
                     'camera_calibrated': 1,
                     'camera_baseline_valence': round(sum(v for v, _a, _t in vals) / len(vals), 4),

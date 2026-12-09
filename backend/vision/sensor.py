@@ -103,8 +103,13 @@ class CameraSensor:
                 obs = self._vision.get_latest()
                 if obs.get('camera_error'):
                     self.error = obs['camera_error']
+                    if not getattr(self._vision, 'camera_active', True):
+                        with self._lock:
+                            self._latest = None
+                            self._detail = None
+                        break
                 tel = self._affect.update(obs, task_pressure=TASK_PRESSURE)
-                sample = summarise(tel)
+                sample = summarise(tel, obs)
                 detail = explain_detail(obs, tel) if self._vision.preview else None
                 with self._lock:
                     self._latest = sample
@@ -125,16 +130,23 @@ class CameraSensor:
             return dict(self._latest) if self._latest else None
 
 
-def summarise(tel):
-    """AffectiveEngine telemetry -> the few numbers state fusion may use."""
+def summarise(tel, obs=None):
+    """AffectiveEngine telemetry -> the few numbers state fusion and research logs use."""
+    obs = obs or {}
     return {
         'face': bool(tel.get('face_detected')),
+        'face_count': int(obs.get('face_count') or (1 if tel.get('face_detected') else 0)),
+        'dominant': tel.get('dominant_emotion'),
         'valence': round(float(tel.get('valence') or 0.0), 3),
         'arousal': round(float(tel.get('arousal') or 0.0), 3),
         'cognitive_load': round(float(tel.get('cognitive_load') or 0.0), 3),
         'attention': round(float(tel.get('attention_score') or 0.0), 3),
+        'volatility': round(float(tel.get('volatility') or 0.0), 3),
+        'head_pitch': round(float(tel.get('head_pitch_proxy') or 0.0), 3),
         'camera_state': tel.get('active_state'),
         'confidence': round(float(tel.get('raw_confidence') or 0.0), 3),
+        'detector_confidence': round(float(obs.get('confidence') or 0.0), 3),
+        'latency_ms': obs.get('latency_ms'),
         'ts': time.time(),
     }
 

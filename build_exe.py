@@ -166,6 +166,13 @@ def main():
         '--name', 'AuraUI',
         '--add-data', 'aura_defaults.json' + SEP + '.',
     ]
+    secrets_bundled = False
+    for extra in ('secrets.json', 'firebase_config.json', 'lab_salt.txt'):
+        if os.path.isfile(os.path.join(ROOT, extra)):
+            cmd += ['--add-data', extra + SEP + '.']
+            print('[ok] bundling {} into exe'.format(extra))
+            if extra == 'secrets.json':
+                secrets_bundled = True
 
     if has_search_ui:
         cmd += ['--add-data', os.path.join('search_ui', 'dist') + SEP + os.path.join('search_ui', 'dist')]
@@ -204,8 +211,14 @@ def main():
         '--hidden-import', 'backend.vision.sensor',
         '--hidden-import', 'backend.vision.vision_engine',
         '--hidden-import', 'backend.vision.affective_engine',
-        '--exclude-module', 'matplotlib',
     ]
+    for mod in (
+        'matplotlib', 'torch', 'torchvision', 'torchaudio',
+        'tensorflow', 'keras', 'tensorboard',
+        'scipy', 'pandas', 'sklearn', 'pytest',
+        'IPython', 'jupyter', 'notebook', 'sympy', 'transformers', 'cv2.typing',
+    ):
+        cmd += ['--exclude-module', mod]
     if importlib.util.find_spec('pywebview') is not None:
         # One uniform window on every station (Edge app mode / browser as fallback).
         cmd += ['--hidden-import', 'pywebview', '--collect-all', 'pywebview']
@@ -224,6 +237,8 @@ def main():
         'sha256': digest,
         'models': [os.path.basename(m) for m in bundled_models()],
         'vision_bundled': True,
+        'camera_default_on': True,
+        'secrets_bundled': secrets_bundled,
         'search_ui': bool(has_search_ui),
     }
     os.makedirs(os.path.dirname(BUILD_INFO), exist_ok=True)

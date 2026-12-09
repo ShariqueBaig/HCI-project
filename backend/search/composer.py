@@ -391,7 +391,8 @@ class Composer:
             try:
                 kw = {'max_tokens': 3000, 'timeout': 30, 'temperature': temperature}
                 if pinned_model:
-                    kw['models'] = [pinned_model]
+                    from backend.llm_controller import MODELS as _FALLBACK_MODELS
+                    kw['models'] = [pinned_model] + [m for m in _FALLBACK_MODELS if m != pinned_model]
                 raw, model = self.llm.complete_json(
                     build_messages(query, stage_a, sources, policy,
                                    None if policy['name'] == 'neutral' else state_summary,

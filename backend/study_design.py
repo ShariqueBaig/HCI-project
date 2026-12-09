@@ -19,7 +19,8 @@ CONDITIONS = ('control', 'intervention', 'yoked')
 CONDITION_LABELS = {'control': 'C1 · Prompt-only',
                     'intervention': 'C2 · State-aware',
                     'yoked': 'C3 · Yoked replay'}
-PRESSURE_LABELS = {'calm': 'Calm', 'pressure': '2m Timer'}
+PRESSURE_TIME_LIMIT_S = 60
+PRESSURE_LABELS = {'calm': 'Calm', 'pressure': '1m Timer'}
 SUS_AFTER_BLOCKS = (2, 4, 6)
 BLOCK_COUNT = 6
 TASKS_PER_BLOCK = 1
@@ -124,7 +125,7 @@ def blocks_for(code):
             'task_id': task_id_for(form, slot),
             'sus': index in SUS_AFTER_BLOCKS,
             'yoked': condition == 'yoked',
-            'time_limit_s': 120 if pressure == 'pressure' else None,
+            'time_limit_s': PRESSURE_TIME_LIMIT_S if pressure == 'pressure' else None,
         })
     return out
 

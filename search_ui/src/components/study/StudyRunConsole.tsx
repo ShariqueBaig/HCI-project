@@ -56,6 +56,33 @@ export function StudyRunConsole({
   const [sessions, setSessions] = useState<StudySessionRow[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<StudySessionRow | null>(null);
   const [deleteWord, setDeleteWord] = useState('');
+  const [camLive, setCamLive] = useState<{ available: boolean; active: boolean; error?: string | null } | null>(null);
+  const [camToggleBusy, setCamToggleBusy] = useState(false);
+
+  const loadCamStatus = useCallback(async () => {
+    try {
+      const r = await apiGet<{ available: boolean; active: boolean; error?: string | null }>('/api/camera');
+      setCamLive(r);
+    } catch {
+      setCamLive(null);
+    }
+  }, []);
+  useEffect(() => {
+    void loadCamStatus();
+  }, [loadCamStatus, recording]);
+
+  const turnCameraOn = async () => {
+    setCamToggleBusy(true);
+    try {
+      const r = await apiPost<{ available: boolean; active: boolean; error?: string | null }>('/api/camera', { enabled: true });
+      setCamLive(r);
+      onRefresh();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setCamToggleBusy(false);
+    }
+  };
 
   const loadPlan = useCallback(async (c: string) => {
     if (!c.trim()) {
@@ -75,6 +102,12 @@ export function StudyRunConsole({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, recording]);
+
+  useEffect(() => {
+    if (!code && app?.consent.participant_code) {
+      setCode(app.consent.participant_code.toUpperCase());
+    }
+  }, [code, app?.consent.participant_code]);
 
   useEffect(() => {
     localStorage.setItem(CODE_KEY, code);
@@ -107,6 +140,8 @@ export function StudyRunConsole({
       });
       setPlan(r.plan);
       setActive(r.block);
+      // Auto-start the assigned task so the user lands directly on Search with the task running
+      await apiPost<StudyTask>('/api/study/task/start', { task_id: r.block.task_id }).catch(() => undefined);
       onTaskStart();
       onRefresh();
     } catch (e) {
@@ -226,7 +261,7 @@ export function StudyRunConsole({
   }, [cam?.active, onRefresh]);
   useEffect(() => {
     if (!cam?.active) return;
-    const t = window.setInterval(() => void pollCamera(), 1200);
+    const t = window.setInterval(() => void pollCamera(), 1000);
     return () => window.clearInterval(t);
   }, [cam?.active, pollCamera]);
 
@@ -264,6 +299,24 @@ export function StudyRunConsole({
             />
           </label>
           <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--aura-muted)' }}>
+            {camLive && (
+              camLive.active ? (
+                <span className="flex items-center gap-1 rounded-full px-2.5 py-1" style={{ background: 'var(--aura-accent-soft)', color: 'var(--aura-calm)' }}>
+                  <Camera size={11} aria-hidden /> Camera ON
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={camToggleBusy || !camLive.available}
+                  onClick={() => void turnCameraOn()}
+                  className="aura-target flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium disabled:opacity-50"
+                  style={{ borderColor: 'var(--aura-mild)', color: 'var(--aura-mild)' }}
+                  title={camLive.error ?? 'Enable webcam affect telemetry before starting block'}
+                >
+                  <Camera size={12} aria-hidden /> {camToggleBusy ? 'Starting…' : 'Camera OFF · Turn ON'}
+                </button>
+              )
+            )}
             <button
               type="button"
               onClick={() => void loadPlan(code)}
@@ -288,6 +341,7 @@ export function StudyRunConsole({
           <p className="mb-3 text-xs" style={{ color: 'var(--aura-muted)' }}>
             {plan.code} · cycle {plan.cycle} · {plan.order_row} · Form {plan.form}
             {plan.done_block_ids.length > 0 && ` · ${plan.done_block_ids.join(', ')} done`}
+            {' · '}Guided flow: click <strong>Start</strong> below (auto-sets condition, timer &amp; task).
           </p>
         )}
         {plan?.consent_issue && (

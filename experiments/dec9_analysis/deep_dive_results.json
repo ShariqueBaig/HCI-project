@@ -1,0 +1,1077 @@
+{
+  "module1_substages_typing": {
+    "substage_means_overall": {
+      "query_phase_s": 17.3,
+      "reading_phase_s": 29.68,
+      "writing_phase_s": 28.14,
+      "survey_phase_s": 36.11
+    },
+    "substage_medians_overall": {
+      "query_phase_s": 14.96,
+      "reading_phase_s": 22.28,
+      "writing_phase_s": 20.98,
+      "survey_phase_s": 31.17
+    },
+    "substage_paired_pressure_vs_calm": {
+      "query_phase_s": {
+        "n": 17,
+        "mean_x": 15.8959,
+        "mean_y": 17.7634,
+        "mean_diff": -1.8675,
+        "t_p": 0.19732,
+        "wilcoxon_p": 0.14543,
+        "cohens_dz": -0.3263
+      },
+      "reading_phase_s": {
+        "n": 17,
+        "mean_x": 22.2522,
+        "mean_y": 34.012,
+        "mean_diff": -11.7598,
+        "t_p": 0.03584,
+        "wilcoxon_p": 0.03479,
+        "cohens_dz": -0.5558
+      },
+      "writing_phase_s": {
+        "n": 17,
+        "mean_x": 30.2813,
+        "mean_y": 23.976,
+        "mean_diff": 6.3053,
+        "t_p": 0.16665,
+        "wilcoxon_p": 0.15938,
+        "cohens_dz": 0.3514
+      },
+      "survey_phase_s": {
+        "n": 17,
+        "mean_x": 32.0594,
+        "mean_y": 38.3322,
+        "mean_diff": -6.2728,
+        "t_p": 0.06862,
+        "wilcoxon_p": 0.05054,
+        "cohens_dz": -0.4735
+      }
+    },
+    "substage_means_by_condition": {
+      "control": {
+        "query_phase_s": 17.56,
+        "reading_phase_s": 26.08,
+        "writing_phase_s": 21.81,
+        "survey_phase_s": 33.07
+      },
+      "intervention": {
+        "query_phase_s": 15.95,
+        "reading_phase_s": 29.35,
+        "writing_phase_s": 29.23,
+        "survey_phase_s": 38.87
+      },
+      "yoked": {
+        "query_phase_s": 22.78,
+        "reading_phase_s": 42.51,
+        "writing_phase_s": 43.16,
+        "survey_phase_s": 32.55
+      }
+    },
+    "logged_cpm_median": 779.5,
+    "logged_cpm_p95": 4669.1,
+    "true_cpm_median": 194.0,
+    "true_cpm_mean": 219.8,
+    "true_wpm_median": 31.9,
+    "true_wpm_mean": 37.6,
+    "paste_tasks_count": 1,
+    "paste_tasks_pct": 0.46,
+    "paste_by_condition": {
+      "control": 0.0,
+      "intervention": 0.0,
+      "yoked": 4.17
+    },
+    "minimal_answers_lt5w": 27,
+    "query_words_mean": 6.22,
+    "query_near_prompt_copy_pct": 36.4,
+    "topic_ranking": [
+      {
+        "task_id": "how-does-insulin-regulate-blood-sugar",
+        "task_type": "explain",
+        "n": 19,
+        "duration_mean": 61.8,
+        "reading_mean": 50.3,
+        "writing_mean": 31.5,
+        "raw_tlx_mean": 33.1,
+        "words_mean": 12.4,
+        "rubric_mean": 0.95,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "lithium-ion-vs-lfp-battery",
+        "task_type": "compare",
+        "n": 19,
+        "duration_mean": 51.9,
+        "reading_mean": 32.1,
+        "writing_mean": 31.8,
+        "raw_tlx_mean": 33.3,
+        "words_mean": 12.1,
+        "rubric_mean": 2.17,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-does-gps-determine-location",
+        "task_type": "explain",
+        "n": 18,
+        "duration_mean": 50.7,
+        "reading_mean": 23.3,
+        "writing_mean": 26.0,
+        "raw_tlx_mean": 42.0,
+        "words_mean": 10.2,
+        "rubric_mean": 1.28,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-does-mri-imaging-work",
+        "task_type": "explain",
+        "n": 16,
+        "duration_mean": 50.2,
+        "reading_mean": 35.4,
+        "writing_mean": 28.6,
+        "raw_tlx_mean": 47.9,
+        "words_mean": 13.4,
+        "rubric_mean": 1.5,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-to-start-composting-at-home",
+        "task_type": "how-to",
+        "n": 20,
+        "duration_mean": 49.4,
+        "reading_mean": 35.8,
+        "writing_mean": 28.0,
+        "raw_tlx_mean": 37.6,
+        "words_mean": 14.1,
+        "rubric_mean": 1.15,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "solid-state-drive-vs-hard-disk-drive",
+        "task_type": "compare",
+        "n": 20,
+        "duration_mean": 49.3,
+        "reading_mean": 31.1,
+        "writing_mean": 29.6,
+        "raw_tlx_mean": 32.9,
+        "words_mean": 12.2,
+        "rubric_mean": 1.15,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-does-caffeine-affect-sleep",
+        "task_type": "explain",
+        "n": 20,
+        "duration_mean": 48.2,
+        "reading_mean": 34.6,
+        "writing_mean": 20.8,
+        "raw_tlx_mean": 38.4,
+        "words_mean": 9.8,
+        "rubric_mean": 0.95,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "heat-pump-vs-gas-furnace",
+        "task_type": "compare",
+        "n": 16,
+        "duration_mean": 46.2,
+        "reading_mean": 29.0,
+        "writing_mean": 37.1,
+        "raw_tlx_mean": 37.9,
+        "words_mean": 15.8,
+        "rubric_mean": 1.88,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-to-perform-cpr-adult",
+        "task_type": "how-to",
+        "n": 16,
+        "duration_mean": 38.7,
+        "reading_mean": 32.3,
+        "writing_mean": 49.6,
+        "raw_tlx_mean": 39.3,
+        "words_mean": 17.5,
+        "rubric_mean": 1.06,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "how-to-purify-water-emergency",
+        "task_type": "how-to",
+        "n": 19,
+        "duration_mean": 33.3,
+        "reading_mean": 20.2,
+        "writing_mean": 19.4,
+        "raw_tlx_mean": 30.3,
+        "words_mean": 9.5,
+        "rubric_mean": 1.21,
+        "paste_pct": 5.3
+      },
+      {
+        "task_id": "how-to-treat-minor-burn",
+        "task_type": "how-to",
+        "n": 18,
+        "duration_mean": 28.3,
+        "reading_mean": 16.0,
+        "writing_mean": 20.1,
+        "raw_tlx_mean": 37.5,
+        "words_mean": 12.0,
+        "rubric_mean": 1.61,
+        "paste_pct": 0.0
+      },
+      {
+        "task_id": "lcd-vs-oled-display",
+        "task_type": "compare",
+        "n": 18,
+        "duration_mean": 27.0,
+        "reading_mean": 16.5,
+        "writing_mean": 19.6,
+        "raw_tlx_mean": 39.2,
+        "words_mean": 10.1,
+        "rubric_mean": 1.83,
+        "paste_pct": 0.0
+      }
+    ]
+  },
+  "module2_proposals_friction": {
+    "n_proposals": 64,
+    "proposal_delay_mean_s": 61.87,
+    "proposal_delay_median_s": 16.39,
+    "proposal_timing_phases": {
+      "during_reading": 32,
+      "after_task_end": 31,
+      "during_writing": 1
+    },
+    "proposal_reasons": {
+      "Your state changed to energized and stayed there.": 19,
+      "Your state changed to focused and stayed there.": 15,
+      "It looks like this is hard going: paused a long time before clicking.": 14,
+      "It looks like this is hard going: you reworded the search.": 6,
+      "Your state changed to overwhelmed and stayed there.": 5,
+      "It looks like this is hard going: clicked repeatedly.": 2,
+      "Your state changed to fatigued and stayed there.": 2,
+      "Your state changed to disoriented and stayed there.": 1
+    },
+    "proposal_targets": {
+      "disoriented": 23,
+      "energized": 19,
+      "focused": 15,
+      "overwhelmed": 5,
+      "fatigued": 2
+    },
+    "counterfactual_timing_phases": {
+      "during_reading": 25,
+      "after_task_end": 20
+    },
+    "counterfactual_reasons": {
+      "It looks like this is hard going: paused a long time before clicking.": 14,
+      "Your state changed to focused and stayed there.": 13,
+      "It looks like this is hard going: you reworded the search.": 7,
+      "Your state changed to energized and stayed there.": 4,
+      "Your state changed to fatigued and stayed there.": 3,
+      "It looks like this is hard going: you reworded the search, clicked repeatedly.": 1,
+      "It looks like this is hard going: clicked repeatedly.": 1,
+      "Your state changed to overwhelmed and stayed there.": 1,
+      "Your state changed to disoriented and stayed there.": 1
+    },
+    "accepted_events": [
+      {
+        "participant_id": "P01",
+        "condition": "intervention",
+        "pressure": "calm",
+        "task_id": "lithium-ion-vs-lfp-battery",
+        "delay_after_search_s": 49.0,
+        "latency_s": 45.0,
+        "target_state": "focused"
+      },
+      {
+        "participant_id": "P12",
+        "condition": "intervention",
+        "pressure": "calm",
+        "task_id": "how-does-caffeine-affect-sleep",
+        "delay_after_search_s": 236.92,
+        "latency_s": 36.4,
+        "target_state": "disoriented"
+      }
+    ],
+    "standard_view_events": [
+      {
+        "participant_id": "P20",
+        "condition": "intervention",
+        "pressure": "calm",
+        "task_id": "how-to-start-composting-at-home",
+        "delay_after_search_s": 217.5
+      },
+      {
+        "participant_id": "P20",
+        "condition": "intervention",
+        "pressure": "pressure",
+        "task_id": null,
+        "delay_after_search_s": NaN
+      }
+    ],
+    "top_source_open_participants": {
+      "P17": 24,
+      "P03": 9,
+      "P05": 2,
+      "P10": 2,
+      "P16": 2,
+      "P04": 1,
+      "P02": 1
+    },
+    "top_rage_click_participants": {
+      "P01": 15,
+      "P03": 9,
+      "P17": 5,
+      "P05": 4,
+      "P02": 2,
+      "P04": 2,
+      "P06": 2,
+      "P14": 2,
+      "P20": 1
+    },
+    "top_hover_abandon_participants": {
+      "P10": 17,
+      "P12": 14,
+      "P15": 12,
+      "P01": 11,
+      "P03": 11,
+      "P19": 9,
+      "P13": 9,
+      "P20": 8
+    },
+    "ambient_sessions_dimmed_count": 32,
+    "ambient_pct_time_dimmed_mean": 43.02,
+    "ambient_by_condition": {
+      "control": 43.85,
+      "intervention": 46.15,
+      "yoked": 25.0
+    }
+  },
+  "module3_telemetry_replay_camera": {
+    "ticks_replayed": 101006,
+    "formula_tick_mean": 4.21,
+    "formula_tick_auc_pressure": 0.5243,
+    "fitted_tick_mean": 52.26,
+    "fitted_tick_median": 59.835,
+    "fitted_tick_p90": 95.406,
+    "fitted_pct_zero": 12.76,
+    "fitted_pct_calm": 32.03,
+    "fitted_pct_mild": 14.82,
+    "fitted_pct_elevated": 53.14,
+    "fitted_tick_auc_pressure": 0.4412,
+    "paired_pressure_vs_calm_features": {
+      "formula_score_mean": {
+        "n": 17,
+        "mean_x": 5.5528,
+        "mean_y": 5.1595,
+        "mean_diff": 0.3933,
+        "t_p": 0.4038,
+        "wilcoxon_p": 0.32895,
+        "cohens_dz": 0.208
+      },
+      "fitted_score_mean": {
+        "n": 17,
+        "mean_x": 59.1796,
+        "mean_y": 58.9787,
+        "mean_diff": 0.2009,
+        "t_p": 0.95409,
+        "wilcoxon_p": 0.61122,
+        "cohens_dz": 0.0142
+      },
+      "fitted_score_peak": {
+        "n": 17,
+        "mean_x": 94.8882,
+        "mean_y": 94.1791,
+        "mean_diff": 0.7091,
+        "t_p": 0.69058,
+        "wilcoxon_p": 0.43068,
+        "cohens_dz": 0.0983
+      },
+      "raw_cov_mean": {
+        "n": 17,
+        "mean_x": 0.7417,
+        "mean_y": 0.7466,
+        "mean_diff": -0.0049,
+        "t_p": 0.84756,
+        "wilcoxon_p": 0.64413,
+        "cohens_dz": -0.0474
+      },
+      "delta_kps": {
+        "n": 16,
+        "mean_x": -1.393,
+        "mean_y": -1.3736,
+        "mean_diff": -0.0194,
+        "t_p": 0.82076,
+        "wilcoxon_p": 0.63217,
+        "cohens_dz": -0.0576
+      },
+      "delta_cov": {
+        "n": 16,
+        "mean_x": -0.045,
+        "mean_y": -0.0419,
+        "mean_diff": -0.0032,
+        "t_p": 0.90745,
+        "wilcoxon_p": 0.70572,
+        "cohens_dz": -0.0296
+      },
+      "delta_err": {
+        "n": 16,
+        "mean_x": -0.0119,
+        "mean_y": -0.015,
+        "mean_diff": 0.0031,
+        "t_p": 0.7826,
+        "wilcoxon_p": 0.74356,
+        "cohens_dz": 0.0702
+      },
+      "delta_dwell": {
+        "n": 16,
+        "mean_x": 0.0067,
+        "mean_y": 0.0079,
+        "mean_diff": -0.0011,
+        "t_p": 0.77218,
+        "wilcoxon_p": 0.89993,
+        "cohens_dz": -0.0737
+      },
+      "mouse_active_frac": {
+        "n": 17,
+        "mean_x": 66.988,
+        "mean_y": 69.2665,
+        "mean_diff": -2.2785,
+        "t_p": 0.52369,
+        "wilcoxon_p": 0.78191,
+        "cohens_dz": -0.1581
+      },
+      "idle_frac": {
+        "n": 17,
+        "mean_x": 16.5235,
+        "mean_y": 14.9596,
+        "mean_diff": 1.5639,
+        "t_p": 0.68304,
+        "wilcoxon_p": 0.92651,
+        "cohens_dz": 0.1009
+      },
+      "mouse_norm_mean": {
+        "n": 17,
+        "mean_x": 0.3558,
+        "mean_y": 0.3662,
+        "mean_diff": -0.0104,
+        "t_p": 0.67545,
+        "wilcoxon_p": 0.57906,
+        "cohens_dz": -0.1034
+      },
+      "click_sum": {
+        "n": 17,
+        "mean_x": 42.4804,
+        "mean_y": 59.1863,
+        "mean_diff": -16.7059,
+        "t_p": 0.01008,
+        "wilcoxon_p": 0.00464,
+        "cohens_dz": -0.7074
+      }
+    },
+    "within_participant_correlations": {
+      "formula_score_mean": {
+        "raw_tlx": {
+          "r": -0.1692,
+          "p": 0.01216,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": -0.0169,
+          "p": 0.8041,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": -0.188,
+          "p": 0.00524,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": -0.048,
+          "p": 0.47941,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0458,
+          "p": 0.50018,
+          "n": 219
+        }
+      },
+      "fitted_score_mean": {
+        "raw_tlx": {
+          "r": -0.1037,
+          "p": 0.12592,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": 0.0456,
+          "p": 0.50206,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": -0.123,
+          "p": 0.06915,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": 0.0428,
+          "p": 0.52825,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0368,
+          "p": 0.58842,
+          "n": 219
+        }
+      },
+      "fitted_score_peak": {
+        "raw_tlx": {
+          "r": -0.0221,
+          "p": 0.74499,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": 0.0934,
+          "p": 0.16823,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": -0.0833,
+          "p": 0.2194,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": -0.0129,
+          "p": 0.85001,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0968,
+          "p": 0.15339,
+          "n": 219
+        }
+      },
+      "raw_cov_mean": {
+        "raw_tlx": {
+          "r": -0.0388,
+          "p": 0.5834,
+          "n": 202
+        },
+        "tlx_temporal": {
+          "r": 0.0851,
+          "p": 0.22869,
+          "n": 202
+        },
+        "tlx_frustration": {
+          "r": -0.0555,
+          "p": 0.43312,
+          "n": 202
+        },
+        "sam_arousal": {
+          "r": -0.0572,
+          "p": 0.41842,
+          "n": 202
+        },
+        "sam_valence": {
+          "r": -0.0503,
+          "p": 0.47744,
+          "n": 202
+        }
+      },
+      "delta_kps": {
+        "raw_tlx": {
+          "r": -0.1193,
+          "p": 0.09413,
+          "n": 198
+        },
+        "tlx_temporal": {
+          "r": -0.1545,
+          "p": 0.02971,
+          "n": 198
+        },
+        "tlx_frustration": {
+          "r": -0.1434,
+          "p": 0.04385,
+          "n": 198
+        },
+        "sam_arousal": {
+          "r": -0.0456,
+          "p": 0.5239,
+          "n": 198
+        },
+        "sam_valence": {
+          "r": 0.2254,
+          "p": 0.00141,
+          "n": 198
+        }
+      },
+      "delta_cov": {
+        "raw_tlx": {
+          "r": -0.0189,
+          "p": 0.79582,
+          "n": 190
+        },
+        "tlx_temporal": {
+          "r": 0.0915,
+          "p": 0.20941,
+          "n": 190
+        },
+        "tlx_frustration": {
+          "r": -0.0387,
+          "p": 0.59641,
+          "n": 190
+        },
+        "sam_arousal": {
+          "r": -0.0574,
+          "p": 0.43174,
+          "n": 190
+        },
+        "sam_valence": {
+          "r": -0.0495,
+          "p": 0.49756,
+          "n": 190
+        }
+      },
+      "delta_err": {
+        "raw_tlx": {
+          "r": 0.1265,
+          "p": 0.07569,
+          "n": 198
+        },
+        "tlx_temporal": {
+          "r": 0.0914,
+          "p": 0.20047,
+          "n": 198
+        },
+        "tlx_frustration": {
+          "r": 0.0894,
+          "p": 0.21054,
+          "n": 198
+        },
+        "sam_arousal": {
+          "r": 0.0147,
+          "p": 0.83735,
+          "n": 198
+        },
+        "sam_valence": {
+          "r": -0.1177,
+          "p": 0.09854,
+          "n": 198
+        }
+      },
+      "delta_dwell": {
+        "raw_tlx": {
+          "r": 0.0564,
+          "p": 0.42978,
+          "n": 198
+        },
+        "tlx_temporal": {
+          "r": 0.0652,
+          "p": 0.36151,
+          "n": 198
+        },
+        "tlx_frustration": {
+          "r": 0.0919,
+          "p": 0.19788,
+          "n": 198
+        },
+        "sam_arousal": {
+          "r": 0.0336,
+          "p": 0.63807,
+          "n": 198
+        },
+        "sam_valence": {
+          "r": -0.2069,
+          "p": 0.00345,
+          "n": 198
+        }
+      },
+      "mouse_active_frac": {
+        "raw_tlx": {
+          "r": -0.0401,
+          "p": 0.55476,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": -0.0171,
+          "p": 0.80082,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": -0.0305,
+          "p": 0.65341,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": 0.0366,
+          "p": 0.59021,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0662,
+          "p": 0.32957,
+          "n": 219
+        }
+      },
+      "idle_frac": {
+        "raw_tlx": {
+          "r": 0.1918,
+          "p": 0.00438,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": 0.0547,
+          "p": 0.42084,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": 0.1569,
+          "p": 0.02014,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": -0.0692,
+          "p": 0.30785,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0445,
+          "p": 0.51261,
+          "n": 219
+        }
+      },
+      "mouse_norm_mean": {
+        "raw_tlx": {
+          "r": -0.0574,
+          "p": 0.39833,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": -0.0133,
+          "p": 0.84492,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": 0.0119,
+          "p": 0.86144,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": 0.0858,
+          "p": 0.2057,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.1061,
+          "p": 0.11761,
+          "n": 219
+        }
+      },
+      "click_sum": {
+        "raw_tlx": {
+          "r": 0.1602,
+          "p": 0.0177,
+          "n": 219
+        },
+        "tlx_temporal": {
+          "r": 0.0592,
+          "p": 0.38319,
+          "n": 219
+        },
+        "tlx_frustration": {
+          "r": 0.1164,
+          "p": 0.08568,
+          "n": 219
+        },
+        "sam_arousal": {
+          "r": -0.0421,
+          "p": 0.53564,
+          "n": 219
+        },
+        "sam_valence": {
+          "r": -0.0589,
+          "p": 0.38564,
+          "n": 219
+        }
+      }
+    },
+    "camera_tasks_n": 9,
+    "camera_task_correlations": {
+      "cam_valence": {
+        "raw_tlx": {
+          "r": 0.72,
+          "p": 0.0287,
+          "n": 9
+        },
+        "sam_arousal": {
+          "r": 0.5,
+          "p": 0.1703,
+          "n": 9
+        },
+        "sam_valence": {
+          "r": 0.367,
+          "p": 0.3319,
+          "n": 9
+        }
+      },
+      "cam_arousal": {
+        "raw_tlx": {
+          "r": 0.761,
+          "p": 0.0171,
+          "n": 9
+        },
+        "sam_arousal": {
+          "r": 0.755,
+          "p": 0.0187,
+          "n": 9
+        },
+        "sam_valence": {
+          "r": 0.614,
+          "p": 0.0787,
+          "n": 9
+        }
+      },
+      "cam_attention": {
+        "raw_tlx": {
+          "r": 0.458,
+          "p": 0.2146,
+          "n": 9
+        },
+        "sam_arousal": {
+          "r": 0.542,
+          "p": 0.1319,
+          "n": 9
+        },
+        "sam_valence": {
+          "r": 0.28,
+          "p": 0.4655,
+          "n": 9
+        }
+      },
+      "cam_cog_load": {
+        "raw_tlx": {
+          "r": 0.162,
+          "p": 0.6778,
+          "n": 9
+        },
+        "sam_arousal": {
+          "r": 0.357,
+          "p": 0.3453,
+          "n": 9
+        },
+        "sam_valence": {
+          "r": 0.461,
+          "p": 0.2112,
+          "n": 9
+        }
+      }
+    },
+    "camera_by_participant": {
+      "P01": {
+        "cam_valence": 0.024,
+        "cam_arousal": 0.187,
+        "cam_attention": 0.813,
+        "cam_cog_load": 0.115
+      },
+      "P04": {
+        "cam_valence": -0.037,
+        "cam_arousal": -0.027,
+        "cam_attention": 0.785,
+        "cam_cog_load": 0.097
+      }
+    }
+  },
+  "module4_sus_and_profiles": {
+    "sus_paired_c2_vs_c1": {
+      "sus_total": {
+        "n": 13,
+        "mean_x": 72.6603,
+        "mean_y": 55.5128,
+        "mean_diff": 17.1474,
+        "t_p": 0.01188,
+        "wilcoxon_p": 0.02148,
+        "cohens_dz": 0.8214
+      },
+      "sus_usability": {
+        "n": 13,
+        "mean_x": 70.2332,
+        "mean_y": 52.0838,
+        "mean_diff": 18.1494,
+        "t_p": 0.01794,
+        "wilcoxon_p": 0.03125,
+        "cohens_dz": 0.7598
+      },
+      "sus_learnability": {
+        "n": 13,
+        "mean_x": 82.3718,
+        "mean_y": 69.2308,
+        "mean_diff": 13.141,
+        "t_p": 0.00796,
+        "wilcoxon_p": 0.01172,
+        "cohens_dz": 0.8813
+      },
+      "item_1_contrib": {
+        "n": 13,
+        "mean_x": 2.7051,
+        "mean_y": 1.9231,
+        "mean_diff": 0.7821,
+        "t_p": 0.11656,
+        "wilcoxon_p": 0.2666,
+        "cohens_dz": 0.4691
+      },
+      "item_2_contrib": {
+        "n": 13,
+        "mean_x": 2.7308,
+        "mean_y": 1.7436,
+        "mean_diff": 0.9872,
+        "t_p": 0.02641,
+        "wilcoxon_p": 0.03125,
+        "cohens_dz": 0.7017
+      },
+      "item_3_contrib": {
+        "n": 13,
+        "mean_x": 2.9615,
+        "mean_y": 2.2564,
+        "mean_diff": 0.7051,
+        "t_p": 0.13453,
+        "wilcoxon_p": 0.06445,
+        "cohens_dz": 0.4451
+      },
+      "item_4_contrib": {
+        "n": 13,
+        "mean_x": 3.3718,
+        "mean_y": 3.0641,
+        "mean_diff": 0.3077,
+        "t_p": 0.04119,
+        "wilcoxon_p": 0.0625,
+        "cohens_dz": 0.6342
+      },
+      "item_5_contrib": {
+        "n": 13,
+        "mean_x": 2.8333,
+        "mean_y": 2.0769,
+        "mean_diff": 0.7564,
+        "t_p": 0.07888,
+        "wilcoxon_p": 0.10547,
+        "cohens_dz": 0.5326
+      },
+      "item_6_contrib": {
+        "n": 13,
+        "mean_x": 2.6667,
+        "mean_y": 2.2692,
+        "mean_diff": 0.3974,
+        "t_p": 0.11068,
+        "wilcoxon_p": 0.125,
+        "cohens_dz": 0.4777
+      },
+      "item_7_contrib": {
+        "n": 13,
+        "mean_x": 2.8846,
+        "mean_y": 2.1667,
+        "mean_diff": 0.7179,
+        "t_p": 0.0454,
+        "wilcoxon_p": 0.09473,
+        "cohens_dz": 0.6192
+      },
+      "item_8_contrib": {
+        "n": 13,
+        "mean_x": 2.8974,
+        "mean_y": 2.0513,
+        "mean_diff": 0.8462,
+        "t_p": 0.01369,
+        "wilcoxon_p": 0.01562,
+        "cohens_dz": 0.8003
+      },
+      "item_9_contrib": {
+        "n": 13,
+        "mean_x": 2.7949,
+        "mean_y": 2.1795,
+        "mean_diff": 0.6154,
+        "t_p": 0.01061,
+        "wilcoxon_p": 0.0127,
+        "cohens_dz": 0.8384
+      },
+      "item_10_contrib": {
+        "n": 13,
+        "mean_x": 3.2179,
+        "mean_y": 2.4744,
+        "mean_diff": 0.7436,
+        "t_p": 0.02568,
+        "wilcoxon_p": 0.03125,
+        "cohens_dz": 0.706
+      }
+    },
+    "sus_by_condition_means": {
+      "control": {
+        "sus_total": 57.4,
+        "sus_usability": 54.04,
+        "sus_learnability": 70.83
+      },
+      "intervention": {
+        "sus_total": 70.43,
+        "sus_usability": 69.55,
+        "sus_learnability": 73.93
+      },
+      "yoked": {
+        "sus_total": 78.44,
+        "sus_usability": 79.69,
+        "sus_learnability": 73.44
+      }
+    },
+    "order_group_summary": {
+      "Alternating": {
+        "n_participants": 2,
+        "pids": [
+          "P05",
+          "P07"
+        ],
+        "delta_sus_mean": 21.85,
+        "delta_tlx_mean": -12.05,
+        "delta_ctrl_mean": 2.13
+      },
+      "C1-first": {
+        "n_participants": 2,
+        "pids": [
+          "P01",
+          "P04"
+        ],
+        "delta_sus_mean": 11.3,
+        "delta_tlx_mean": -0.1,
+        "delta_ctrl_mean": 0.75
+      },
+      "C2-first": {
+        "n_participants": 15,
+        "pids": [
+          "P02",
+          "P06",
+          "P08",
+          "P10",
+          "P12",
+          "P13",
+          "P14",
+          "P15",
+          "P16",
+          "P17",
+          "P18",
+          "P19",
+          "P20",
+          "P21",
+          "P22"
+        ],
+        "delta_sus_mean": 13.8,
+        "delta_tlx_mean": -4.33,
+        "delta_ctrl_mean": 0.68
+      },
+      "C3-first": {
+        "n_participants": 1,
+        "pids": [
+          "P03"
+        ],
+        "delta_sus_mean": 46.2,
+        "delta_tlx_mean": -19.7,
+        "delta_ctrl_mean": 4.33
+      }
+    }
+  }
+}

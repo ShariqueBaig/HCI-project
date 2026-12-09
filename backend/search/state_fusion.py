@@ -142,14 +142,20 @@ def fuse(live, typing=None, behaviour=None, affect=None):
     fatigued_dwell_min = round(max(0.14, b_dwell * 1.35), 3) if b_dwell > 0.03 else 0.14
     energized_kps_min = round(max(3.5, b_kps * 1.25), 2) if b_kps > 0.5 else 4.0
 
+    cam_conf = float(cam.get('confidence') or 0.0) if cam else 0.0
+    cam_overwhelmed = bool(cam and cam_conf >= 0.45 and load >= 0.75)
+
     if stress is None:
         state, conf = 'focused', 0.3
         evidence.append('No live signals yet; using the default layout.')
     elif (stress >= 60 or (stress >= 45 and friction >= 2) or (tier == 2 and blocking)
-          or (cam and stress >= 35 and ((val < -0.28 and aro > 0.22) or load >= 0.72))):
+          or (cam and stress >= 35 and ((val < -0.28 and aro > 0.22) or load >= 0.72))
+          or cam_overwhelmed):
         state = 'overwhelmed'
-        conf = 0.5 + (stress - 45) / 60 + 0.08 * friction + (0.1 if cam and val < -0.28 else 0)
-        if cam and stress < 60 and ((val < -0.28 and aro > 0.22) or load >= 0.72):
+        conf = 0.5 + max(0.0, (stress - 45) / 60) + 0.08 * friction + (0.1 if cam and val < -0.28 else 0)
+        if cam_overwhelmed and stress < 35:
+            evidence.append('Your expression shows high tension or load (camera).')
+        elif cam and stress < 60 and ((val < -0.28 and aro > 0.22) or load >= 0.72):
             evidence.append('Your expression looks tense (camera) and stress is rising ({:.0f}/100).'.format(stress))
         if stress >= 60:
             evidence.append('Stress is high ({:.0f}/100).'.format(stress))

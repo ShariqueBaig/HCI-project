@@ -258,6 +258,9 @@ const EMOTION_LABEL: Record<string, string> = {
 
 function CameraSection() {
   const [cam, setCam] = useState<CameraExplain | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [camErr, setCamErr] = useState<string | null>(null);
+
   useEffect(() => {
     let alive = true;
     const poll = () =>
@@ -272,17 +275,50 @@ function CameraSection() {
     };
   }, []);
 
+  const toggleCamera = async () => {
+    setBusy(true);
+    setCamErr(null);
+    try {
+      const st = await apiPost<{ active: boolean; error: string | null }>('/api/camera', { enabled: !cam?.active });
+      if (st.error) setCamErr(st.error);
+      const next = await apiGet<CameraExplain>('/api/camera/explain').catch(() => null);
+      if (next) setCam(next);
+    } catch (e) {
+      setCamErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const d = cam?.detail;
   return (
     <section className="mt-5" aria-label="Camera">
-      <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
-        <Camera size={13} aria-hidden /> Step 0 · Camera affect
-        {cam?.active && (
-          <span className="font-normal normal-case" style={{ color: cam.used_by_fusion ? 'var(--aura-calm)' : 'var(--aura-muted)' }}>
-            · {cam.used_by_fusion ? 'feeding rules' : 'not used right now'}
-          </span>
-        )}
-      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--aura-muted)' }}>
+          <Camera size={13} aria-hidden /> Step 0 · Camera affect
+          {cam?.active && (
+            <span className="font-normal normal-case" style={{ color: cam.used_by_fusion ? 'var(--aura-calm)' : 'var(--aura-muted)' }}>
+              · {cam.used_by_fusion ? 'feeding rules' : 'not used right now'}
+            </span>
+          )}
+        </h3>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void toggleCamera()}
+          className="rounded-lg border px-2.5 py-1 text-xs font-medium disabled:opacity-50"
+          style={{
+            borderColor: cam?.active ? 'var(--aura-elev)' : 'var(--aura-border-interactive)',
+            background: 'var(--aura-surface)',
+            color: cam?.active ? 'var(--aura-elev)' : 'var(--aura-text)',
+          }}
+        >
+          {busy ? 'Working…' : cam?.active ? 'Turn camera off' : 'Turn camera on'}
+        </button>
+      </div>
+      {camErr && (
+        <p className="mt-1 text-xs" style={{ color: 'var(--aura-elev)' }}>{camErr}</p>
+      )}
       {!cam?.active ? (
         <p className="mt-1 text-xs" style={{ color: 'var(--aura-muted)' }}>
           Camera is off. Reading keyboard, mouse, and search interactions locally.

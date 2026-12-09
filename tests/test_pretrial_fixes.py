@@ -105,7 +105,7 @@ class FrozenStageAAndPinnedComposerTests(unittest.TestCase):
         sources = [{'id': 's1', 'title': 'SSD', 'url': 'https://e/ssd', 'snippet': ''}]
         spec = Composer(SpyLLM()).compose('ssd', stage_a, sources, get_policy('focused'),
                                           pinned_model='openai/gpt-4.1-nano', temperature=0.0)
-        self.assertEqual(calls[0]['models'], ['openai/gpt-4.1-nano'])
+        self.assertEqual(calls[0]['models'][0], 'openai/gpt-4.1-nano')
         self.assertEqual(calls[0]['temperature'], 0.0)
         self.assertEqual(spec['model'], 'openai/gpt-4.1-nano')
 
