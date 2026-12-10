@@ -1,7 +1,7 @@
 {
-  "built_at": "2026-12-09T21:14:42",
-  "size_mb": 404.2,
-  "sha256": "04b4e00ff22b70a1e153070ec2a0b00e062d595f939eb42858e001f4a71b7031",
+  "built_at": "2026-12-10T15:26:39",
+  "size_mb": 117.7,
+  "sha256": "0e582b8680d60778434e05449d8f23f1e2320ab4a643b13001fd206aa3ae4a18",
   "models": [
     "enet_b0_8_best_vgaf.onnx",
     "face_detection_yunet_2023mar.onnx"

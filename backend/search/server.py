@@ -833,6 +833,7 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
 
     def _completed_blocks(code):
         from backend import research as rm
+        from backend import study_design as sd
         try:
             pseudo = rm.pseudonym(code)
         except Exception:
@@ -840,12 +841,27 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
         done = set()
         for path in rm.sessions_for(pseudo):
             try:
-                hdr, _ticks, _summary = rm._read_session(path)
+                full = rm._read_session_full(path)
             except Exception:
                 continue
-            b = (hdr or {}).get('block_id')
-            if b:
-                done.add(str(b).strip().upper())
+            hdr = full.get('header') or {}
+            block_id = str(hdr.get('block_id') or '').strip().upper()
+            if not block_id or not full.get('summary'):
+                continue
+            try:
+                block = sd.block_for(code, block_id)
+            except ValueError:
+                continue
+            task_ended = any(
+                task.get('event') == 'end' and task.get('task_id') == block['task_id']
+                for task in full.get('task') or []
+            )
+            has_task_survey = any(
+                survey.get('kind') == 'task' and survey.get('task_id') == block['task_id']
+                for survey in full.get('survey') or []
+            )
+            if task_ended and has_task_survey:
+                done.add(block_id)
         return sorted(done)
 
     def _consent_issue(code):
@@ -957,7 +973,13 @@ def create_app(store, token, ui_dist=None, chain=None, stage_a=None, hub=None, c
                 block = sd.block_for(body.code, body.block_id)
             except ValueError as e:
                 raise HTTPException(status_code=422, detail=str(e))
-        if block and block['sus'] and not research.status().get('sus_done'):
+        status = research.status()
+        if block and block['task_id'] not in (status.get('completed_task_ids') or []):
+            raise HTTPException(
+                status_code=409,
+                detail='Finish the assigned task, click “I’m done”, and submit its post-task survey before ending this block.',
+            )
+        if block and block['sus'] and not status.get('sus_done'):
             raise HTTPException(status_code=409,
                                 detail='This block closes an interface arm - submit the SUS questionnaire first.')
         if research.active_task_id():

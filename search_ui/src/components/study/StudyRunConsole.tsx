@@ -141,7 +141,7 @@ export function StudyRunConsole({
       setPlan(r.plan);
       setActive(r.block);
       // Auto-start the assigned task so the user lands directly on Search with the task running
-      await apiPost<StudyTask>('/api/study/task/start', { task_id: r.block.task_id }).catch(() => undefined);
+      await apiPost<StudyTask>('/api/study/task/start', { task_id: r.block.task_id });
       onTaskStart();
       onRefresh();
     } catch (e) {
@@ -201,7 +201,10 @@ export function StudyRunConsole({
   const submitSus = async (items: number[]) => {
     setBusy(true);
     try {
-      await apiPost('/api/study/survey', { kind: 'sus', answers: { sus_items: items } });
+      const r = await apiPost<{ recorded: boolean }>('/api/study/survey', {
+        kind: 'sus', answers: { sus_items: items },
+      });
+      if (!r.recorded) throw new Error('SUS response was not saved because recording is off.');
       setSusOpen(false);
       onRefresh();
       if (susPendingEnd) await end();

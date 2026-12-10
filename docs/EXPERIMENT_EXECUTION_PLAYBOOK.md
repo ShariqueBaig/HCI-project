@@ -123,18 +123,18 @@ Paste the single assigned `task_id` into **Lab Console → Study → `Task Set o
 | **5** | `heat-pump-vs-gas-furnace` (`compare`) | `lcd-vs-oled-display` (`compare`) |
 | **6** | `how-to-perform-cpr-adult` (`how-to`) | `how-to-treat-minor-burn` (`how-to`) |
 
-Each participant runs the two pressure blocks of one interface arm consecutively and completes **SUS once at the end of each arm** (after `B2`, `B4`, and `B6` — $3\times$ total):
+Each participant completes C1 and C2 first, in a counterbalanced order, then C3. This guarantees that the participant's own C2 search data exists before either C3 replay block. Calm-first and timer-first are balanced within each arm, and task slots rotate across rows. Complete **SUS once at the end of each arm** (after `B2`, `B4`, and `B6` — $3\times$ total):
 
 | `order_row` | Arm 1 (`B1`, `B2` + SUS) | Arm 2 (`B3`, `B4` + SUS) | Arm 3 (`B5`, `B6` + SUS) |
 |---|---|---|---|
-| **R1** | `C1` Calm (`#1`), `C1` 2m (`#2`) | `C2` Calm (`#3`), `C2` 2m (`#4`) | `C3` Calm (`#5`), `C3` 2m (`#6`) |
-| **R2** | `C2` 2m (`#2`), `C2` Calm (`#3`) | `C3` 2m (`#4`), `C3` Calm (`#5`) | `C1` 2m (`#6`), `C1` Calm (`#1`) |
-| **R3** | `C3` Calm (`#3`), `C3` 2m (`#4`) | `C1` Calm (`#5`), `C1` 2m (`#6`) | `C2` Calm (`#1`), `C2` 2m (`#2`) |
-| **R4** | `C1` 2m (`#4`), `C1` Calm (`#5`) | `C3` 2m (`#6`), `C3` Calm (`#1`) | `C2` 2m (`#2`), `C2` Calm (`#3`) |
-| **R5** | `C2` Calm (`#5`), `C2` 2m (`#6`) | `C1` Calm (`#1`), `C1` 2m (`#2`) | `C3` Calm (`#3`), `C3` 2m (`#4`) |
-| **R6** | `C3` 2m (`#6`), `C3` Calm (`#1`) | `C2` 2m (`#2`), `C2` Calm (`#3`) | `C1` 2m (`#4`), `C1` Calm (`#5`) |
+| **R1** | `C1` Calm, `C1` 2m | `C2` Calm, `C2` 2m | `C3` Calm, `C3` 2m |
+| **R2** | `C1` 2m, `C1` Calm | `C2` 2m, `C2` Calm | `C3` 2m, `C3` Calm |
+| **R3** | `C2` Calm, `C2` 2m | `C1` 2m, `C1` Calm | `C3` 2m, `C3` Calm |
+| **R4** | `C2` 2m, `C2` Calm | `C1` Calm, `C1` 2m | `C3` Calm, `C3` 2m |
+| **R5** | `C1` Calm, `C1` 2m | `C2` 2m, `C2` Calm | `C3` 2m, `C3` Calm |
+| **R6** | `C2` Calm, `C2` 2m | `C1` 2m, `C1` Calm | `C3` Calm, `C3` 2m |
 
-> **C3 Yoked Pairing Rule:** Click **Sync from latest C2** in Lab Console before starting any `C3` block (and confirm the schedule label updates). In **`R3`** and **`R6`**, Arm 1 is `C3` before that participant's own `C2` blocks — by design, **Sync from latest C2** pulls from the *preceding participant's* recorded `C2` session. If `R3` or `R6` is the very first session on a fresh machine, run 1 quick pilot `C2` session with at least 1 search beforehand so a `C2` trace exists.
+> **C3 Yoked Pairing Rule:** C3 is always after that participant's C2 blocks. The Study tab uses the participant's own latest C2 session when preparing C3; if none exists, C3 refuses to start. Complete at least one C2 search in each C2 block so its trace can be replayed.
 
 ---
 
@@ -144,7 +144,7 @@ The run console replaces the manual eight-control setup for Study 1:
 
 - **Study tab → participant code.** The plan table shows the code's cycle, order row (R1–R6), form (A/B), and six blocks with done / current / locked state. Codes are validated against `backend/study_design.py`; a consent mismatch or out-of-order block is refused with a plain-language message.
 - **Start Bn** applies condition (C1/C2/C3), time pressure, the block's single task id, `--isolate-search`, the pinned `openai/gpt-4.1-nano` model and yoked sync, then starts recording — atomically. If anything fails, the previous settings are restored and no half-started block is left behind.
-- **C3 pre-flight** replays the latest C2 trace for that participant; for R3/R6 (where C3 comes first) it uses the preceding participant's C2 session. With no trace at all, the block refuses to start.
+- **C3 pre-flight** replays that participant's latest C2 trace. The schedule places C3 after C2, and with no trace the block refuses to start.
 - **End block & continue** stops and finalizes the session with the facilitator's stress/mood ratings. Blocks **B2, B4 and B6** close an interface arm and require the SUS first; ending is refused until the SUS is submitted.
 - **Report card** — after the block, the participant sees what Aura sensed (time per state, mean stress, camera coverage, top cues, typing speed and error rate) next to their own SAM / stress / trust answers, with agreement scores (stress ↔ SAM arousal, face valence ↔ SAM valence), and answers *Did Aura read you right?* (Yes / Partly / No + note, exported as `kind=feedback`).
 - **Camera check** and **camera-ready** status live in the console too, so a station can be re-checked between participants.

@@ -43,27 +43,29 @@ FORM_B_TASKS = (
     'how-to-treat-minor-burn',
 )
 
-# One tuple of (condition, pressure, task_slot) per block, in B1..B6 order.
-# Prompt-only = 'control', State-aware = 'intervention', Yoked = 'yoked'.
+# One tuple of (condition, pressure) per block, in B1..B6 order. C1 and C2
+# swap first position across rows; C3 is always last so its replay can use this
+# participant's already-recorded C2 data. Calm-first / timer-first is balanced
+# within each arm. Task slots are assigned below as a 6-row Latin rotation.
 ORDER_ROWS = {
-    'R1': (('control', 'calm', 1), ('control', 'pressure', 2),
-           ('intervention', 'calm', 3), ('intervention', 'pressure', 4),
-           ('yoked', 'calm', 5), ('yoked', 'pressure', 6)),
-    'R2': (('intervention', 'pressure', 2), ('intervention', 'calm', 3),
-           ('yoked', 'pressure', 4), ('yoked', 'calm', 5),
-           ('control', 'pressure', 6), ('control', 'calm', 1)),
-    'R3': (('yoked', 'calm', 3), ('yoked', 'pressure', 4),
-           ('control', 'calm', 5), ('control', 'pressure', 6),
-           ('intervention', 'calm', 1), ('intervention', 'pressure', 2)),
-    'R4': (('control', 'pressure', 4), ('control', 'calm', 5),
-           ('yoked', 'pressure', 6), ('yoked', 'calm', 1),
-           ('intervention', 'pressure', 2), ('intervention', 'calm', 3)),
-    'R5': (('intervention', 'calm', 5), ('intervention', 'pressure', 6),
-           ('control', 'calm', 1), ('control', 'pressure', 2),
-           ('yoked', 'calm', 3), ('yoked', 'pressure', 4)),
-    'R6': (('yoked', 'pressure', 6), ('yoked', 'calm', 1),
-           ('intervention', 'pressure', 2), ('intervention', 'calm', 3),
-           ('control', 'pressure', 4), ('control', 'calm', 5)),
+    'R1': (('control', 'calm'), ('control', 'pressure'),
+           ('intervention', 'calm'), ('intervention', 'pressure'),
+           ('yoked', 'calm'), ('yoked', 'pressure')),
+    'R2': (('control', 'pressure'), ('control', 'calm'),
+           ('intervention', 'pressure'), ('intervention', 'calm'),
+           ('yoked', 'pressure'), ('yoked', 'calm')),
+    'R3': (('intervention', 'calm'), ('intervention', 'pressure'),
+           ('control', 'pressure'), ('control', 'calm'),
+           ('yoked', 'pressure'), ('yoked', 'calm')),
+    'R4': (('intervention', 'pressure'), ('intervention', 'calm'),
+           ('control', 'calm'), ('control', 'pressure'),
+           ('yoked', 'calm'), ('yoked', 'pressure')),
+    'R5': (('control', 'calm'), ('control', 'pressure'),
+           ('intervention', 'pressure'), ('intervention', 'calm'),
+           ('yoked', 'pressure'), ('yoked', 'calm')),
+    'R6': (('intervention', 'calm'), ('intervention', 'pressure'),
+           ('control', 'pressure'), ('control', 'calm'),
+           ('yoked', 'calm'), ('yoked', 'pressure')),
 }
 
 FORM_A_CYCLES = (1, 3, 5)
@@ -112,8 +114,13 @@ def blocks_for(code):
     """The six blocks in run order, fully resolved."""
     form = form_for(code)
     out = []
-    for i, (condition, pressure, slot) in enumerate(ORDER_ROWS[row_for(code)]):
+    row_index = int(row_for(code)[1:]) - 1
+    condition_index = {'control': 0, 'intervention': 1, 'yoked': 2}
+    pressure_index = {'calm': 0, 'pressure': 1}
+    for i, (condition, pressure) in enumerate(ORDER_ROWS[row_for(code)]):
         index = i + 1
+        slot = ((row_index + 2 * condition_index[condition] +
+                 pressure_index[pressure]) % BLOCK_COUNT) + 1
         out.append({
             'index': index,
             'block_id': 'B{}'.format(index),

@@ -35,17 +35,27 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
   const [note, setNote] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const timedOutRef = useRef<string | null>(null);
+  const statusRequestRef = useRef(0);
 
   const refresh = useCallback(() => {
-    apiGet<StudyStatus>('/api/study').then(setSt).catch(() => setSt(null));
+    const request = ++statusRequestRef.current;
+    apiGet<StudyStatus>('/api/study')
+      .then((next) => {
+        if (request === statusRequestRef.current) setSt(next);
+      })
+      .catch(() => {
+        if (request === statusRequestRef.current) setSt(null);
+      });
   }, []);
   useEffect(refresh, [refresh, recording, studyKey]);
   useEffect(() => {
     setCompletedIds([]);
     setSusDone(false);
+    setSus(false);
     setPendingSurvey(null);
     setSurveyOpen(false);
-  }, [recording]);
+    setNote(null);
+  }, [recording, studyKey]);
   useEffect(() => {
     if (!st?.task) return;
     const t = window.setInterval(() => setNow(Date.now()), 500);
@@ -53,6 +63,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
   }, [st?.task]);
 
   const t = st?.task ?? null;
+  const guidedStudy1Block = /^B[1-6]$/i.test(st?.block_id ?? '');
   const elapsed = t ? Math.max(0, Math.floor(now / 1000 - t.started)) : 0;
   const limit = t?.time_limit_s ?? null;
   const remaining = limit !== null ? Math.max(0, limit - elapsed) : null;
@@ -70,22 +81,28 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
 
   const start = async (id: string) => {
     setBusy(true);
+    setNote(null);
     try {
       await apiPost('/api/study/task/start', { task_id: id });
       timedOutRef.current = null;
       refresh();
       onTaskStart();
+    } catch (e) {
+      setNote(`Could not start this task: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
   };
   const finish = async () => {
     setBusy(true);
+    setNote(null);
     try {
       const r = await apiPost<{ task: StudyTask & { duration_s: number } }>('/api/study/task/end', {});
       setPendingSurvey(r.task);
       setSurveyOpen(true);
       refresh();
+    } catch (e) {
+      setNote(`Could not finish this task: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -96,7 +113,11 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
       const r = await apiPost<{ recorded: boolean; scores: Record<string, number> }>('/api/study/survey', {
         kind, task_id: taskId, answers, answer_text: answerText,
       });
-      setNote(r.recorded ? 'Response saved.' : 'Not saved: recording is off.');
+      if (!r.recorded) {
+        setNote('Response was not saved because recording is off. Keep this survey open and resume the study recording before submitting again.');
+        return;
+      }
+      setNote('Response saved.');
       if (kind === 'task') {
         if (taskId) {
           setCompletedIds((prev) => (prev.includes(taskId) ? prev : [...prev, taskId]));
@@ -109,6 +130,8 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
         setSus(false);
         refresh();
       }
+    } catch (e) {
+      setNote(`Could not save this response: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -211,7 +234,7 @@ export function StudyPanel({ recording, studyKey, onTaskStart, onOpenStudy }: { 
           })}
         </ul>
       )}
-      {!t && (
+      {!t && !guidedStudy1Block && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5" style={{ borderColor: 'var(--aura-border)' }}>
           <span className="text-xs" style={{ color: 'var(--aura-muted)' }}>
             After completing the tasks above, fill out the usability questionnaire:

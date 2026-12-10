@@ -255,9 +255,9 @@ prints model paths and camera readiness.
 **Block button says "Start B… first"** — the schedule is enforced on purpose:
 blocks must run in order. Use the highlighted block in Study.
 
-**"No C2 trace found to replay"** — C3 yoked blocks replay a real C2 session. Run
-one C2 block on this station (or copy a station's data folder that has one)
-before an R3/R6 participant needs C3 first.
+**"No C2 trace found to replay"** — C3 yoked blocks replay a real C2 session.
+The Study 1 schedule places each participant's C3 blocks after their own C2
+blocks. Complete at least one search in C2, then retry the C3 block.
 
 **"Consent on file belongs to a different participant code"** — re-run Setup and
 give consent for this code, or start the correct code's package.

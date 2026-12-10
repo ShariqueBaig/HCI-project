@@ -295,9 +295,9 @@ class ResearchBridge:
             c.log_survey(kind, task_id, answers, scores, answer_text)
         with self._lock:
             self._sync_session_locked(c)
-            if kind == 'task' and task_id and task_id not in self._completed_ids:
+            if c and kind == 'task' and task_id and task_id not in self._completed_ids:
                 self._completed_ids.append(task_id)
-            elif kind == 'sus':
+            elif c and kind == 'sus':
                 self._sus_done = True
         return scores
 

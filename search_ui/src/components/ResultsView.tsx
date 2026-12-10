@@ -135,7 +135,9 @@ export function ResultsView({
 
   if (!data || !adapted) return null;
 
-  if (!data.stageA.claims.length) {
+  // In C1 the browser-like results page must remain usable even when retrieval
+  // returns nothing, so the address bar stays available for another query.
+  if (!data.stageA.claims.length && data.adaptive && !standard) {
     return (
       <p className="text-sm" style={{ color: 'var(--aura-muted)' }}>
         No results found for “{data.query}”. Try different words.
